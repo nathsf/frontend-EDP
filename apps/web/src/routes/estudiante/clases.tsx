@@ -1,15 +1,17 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { PageHeader } from '@/components/ui/misc'
-import { ProximasClases } from '@/features/sesiones/components/proximas-clases'
+import { AlertaClaseEnVivo } from '@/features/sesiones/components/alerta-clase'
+import { Calendario } from '@/features/sesiones/components/calendario'
 
 export const Route = createFileRoute('/estudiante/clases')({
   component: () => (
-    <div className="max-w-2xl">
+    <>
       <PageHeader
-        title="Clases en vivo"
-        description="Tus próximas sesiones. Las grabaciones están en la pestaña Clases de cada curso."
+        title="Clases y calendario"
+        description="Tus clases en vivo y evaluaciones, mes a mes. Elige un día para entrar a la clase o resolver lo que esté habilitado."
       />
-      <ProximasClases limite={20} />
-    </div>
+      <AlertaClaseEnVivo />
+      <Calendario rol="ESTUDIANTE" />
+    </>
   ),
 })

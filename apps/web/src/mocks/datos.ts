@@ -725,6 +725,49 @@ export function crearDbInicial(): Db {
         },
       ],
     },
+    {
+      idEvaluacion: 3,
+      idCurso: 2,
+      titulo: 'Cuestionario: metrados desde el modelo',
+      descripcion: 'Repaso rápido de la clase 3.',
+      tipo: 'CUESTIONARIO',
+      fechaInicio: enDias(3),
+      fechaFin: enDias(4),
+      duracionMinutos: 15,
+      puntajeMaximo: 20,
+      notaMinima: 11,
+      intentosPermitidos: 2,
+      estado: 'PUBLICADA',
+      preguntas: [
+        {
+          idPregunta: 50,
+          enunciado: '¿Qué herramienta de Revit genera las tablas de metrados?',
+          tipo: 'OPCION_UNICA',
+          puntaje: 10,
+          orden: 1,
+          alternativas: [
+            {
+              idAlternativa: 50,
+              texto: 'Tablas de planificación (Schedules)',
+              esCorrecta: true,
+              orden: 1,
+            },
+            { idAlternativa: 51, texto: 'Vistas de detalle', esCorrecta: false, orden: 2 },
+          ],
+        },
+        {
+          idPregunta: 51,
+          enunciado: '¿En qué unidad se metra el concreto de una losa?',
+          tipo: 'OPCION_UNICA',
+          puntaje: 10,
+          orden: 2,
+          alternativas: [
+            { idAlternativa: 52, texto: 'm³', esCorrecta: true, orden: 1 },
+            { idAlternativa: 53, texto: 'm²', esCorrecta: false, orden: 2 },
+          ],
+        },
+      ],
+    },
   )
   db.intentos.push({
     idIntento: 1,

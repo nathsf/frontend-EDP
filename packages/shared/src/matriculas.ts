@@ -2,10 +2,12 @@ import { z } from 'zod'
 import {
   ESTADOS_ASISTENCIA,
   ESTADOS_CERTIFICADO,
+  ESTADOS_EVALUACION,
   ESTADOS_MATRICULA,
   ESTADOS_SESION,
   PLATAFORMAS_SESION,
   RESULTADOS_MATRICULA,
+  TIPOS_EVALUACION,
 } from './enums'
 
 export const matriculaSchema = z.object({
@@ -112,3 +114,39 @@ export type Certificado = z.infer<typeof certificadoSchema>
 export const validarCertificadoSchema = z.object({
   codigo: z.string().trim().min(6, 'Ingresa el código completo').max(40),
 })
+
+// ---- Agenda (calendario de clases y evaluaciones) ----
+
+const eventoBase = {
+  id: z.number().int(),
+  idCurso: z.number().int(),
+  codigoCurso: z.string(),
+  curso: z.string(),
+  titulo: z.string(),
+  inicio: z.string(),
+  fin: z.string(),
+}
+export const eventoAgendaSchema = z.discriminatedUnion('tipo', [
+  z.object({
+    tipo: z.literal('CLASE'),
+    ...eventoBase,
+    estado: z.enum(ESTADOS_SESION),
+    enlace: z.string(),
+    urlGrabacion: z.string().nullable(),
+  }),
+  z.object({
+    tipo: z.literal('EVALUACION'),
+    ...eventoBase,
+    tipoEvaluacion: z.enum(TIPOS_EVALUACION),
+    estado: z.enum(ESTADOS_EVALUACION),
+    duracionMinutos: z.number().int().nullable(),
+    intentosPermitidos: z.number().int(),
+    /** Estudiante: intentos ya usados. */
+    intentosUsados: z.number().int().nullable(),
+    /** Estudiante: puede rendirla ahora (publicada, dentro de horario, con intentos). */
+    disponible: z.boolean(),
+    /** Docente: respuestas abiertas entregadas sin calificar. */
+    porCalificar: z.number().int().nullable(),
+  }),
+])
+export type EventoAgenda = z.infer<typeof eventoAgendaSchema>
