@@ -1,0 +1,14 @@
+{
+  "name": "@escuela/api",
+  "version": "0.0.0",
+  "private": true,
+  "description": "API NestJS 12 + Drizzle (MySQL 8) + BullMQ. Pendiente: se implementa en la fase 1.",
+  "scripts": {
+    "build": "echo \"@escuela/api: aún sin implementar\"",
+    "typecheck": "echo \"@escuela/api: aún sin implementar\"",
+    "test": "echo \"@escuela/api: aún sin implementar\""
+  },
+  "dependencies": {
+    "@escuela/shared": "workspace:*"
+  }
+}

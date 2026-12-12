@@ -1,0 +1,116 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/montserrat';
+@import '@fontsource-variable/open-sans';
+
+/*
+ * Identidad visual de la Escuela de Construcción Digital (escuelaconstrucciondigital.com):
+ * fondo negro, líneas de circuito turquesa, tarjetas negras con borde blanco fino
+ * y esquinas redondeadas, botones con contorno turquesa y títulos en Montserrat bold.
+ */
+:root {
+  --radius: 0.875rem;
+  --background: #040506;
+  --foreground: #f2f4f5;
+  --card: #0b0d0f;
+  --card-foreground: #f2f4f5;
+  --popover: #101316;
+  --popover-foreground: #f2f4f5;
+  --primary: #2ec5c7; /* turquesa ECD */
+  --primary-foreground: #031314;
+  --secondary: #16191d;
+  --secondary-foreground: #e6e9eb;
+  --muted: #131619;
+  --muted-foreground: #9aa3ab;
+  --accent: #10292b;
+  --accent-foreground: #7fe3e4;
+  --destructive: #f0605d;
+  --success: #3ccf8e;
+  --warning: #f2b84b;
+  --border: rgb(255 255 255 / 0.12);
+  --border-strong: rgb(255 255 255 / 0.72);
+  --input: rgb(255 255 255 / 0.18);
+  --ring: #2ec5c7;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'Open Sans Variable', 'Open Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Montserrat Variable', 'Montserrat', ui-sans-serif, system-ui, sans-serif;
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply bg-background;
+  }
+  body {
+    @apply min-h-screen bg-background font-sans text-foreground antialiased;
+  }
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+  ::selection {
+    background: rgb(46 197 199 / 0.35);
+  }
+  input[type='datetime-local']::-webkit-calendar-picker-indicator,
+  input[type='date']::-webkit-calendar-picker-indicator {
+    filter: invert(0.8);
+  }
+}
+
+@layer components {
+  /* Fondo con líneas de circuito y puntos, como el sitio de la escuela. */
+  .fondo-circuito {
+    background-color: var(--background);
+    background-image:
+      url('/circuito.svg'), radial-gradient(rgb(46 197 199 / 0.16) 1px, transparent 1.2px);
+    background-size:
+      cover,
+      22px 22px;
+    background-position:
+      center bottom,
+      0 0;
+    background-repeat: no-repeat, repeat;
+    background-attachment: fixed, fixed;
+  }
+  /* Tarjeta de marco: negra, borde blanco fino, esquinas amplias. */
+  .marco {
+    @apply rounded-2xl border border-border-strong bg-black/85 backdrop-blur-[2px];
+  }
+  /* Etiqueta tipo píldora blanca (como "Autodesk Authorized Training Center"). */
+  .pildora {
+    @apply inline-flex items-center rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-black;
+  }
+}

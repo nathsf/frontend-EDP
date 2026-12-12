@@ -1,0 +1,22 @@
+# Servicios para desarrollo local: MySQL 8 + Redis (colas BullMQ).
+# Las migraciones de db/migrations se cargan al crear el volumen por primera vez.
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: escuela_digital
+      MYSQL_USER: escuela
+      MYSQL_PASSWORD: escuela
+      TZ: UTC
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --default-time-zone=+00:00
+    ports: ['3306:3306']
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./db/migrations:/docker-entrypoint-initdb.d:ro
+  redis:
+    image: redis:7-alpine
+    ports: ['6379:6379']
+
+volumes:
+  mysql-data:

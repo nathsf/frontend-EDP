@@ -1,0 +1,114 @@
+import { z } from 'zod'
+import { ESTADOS_USUARIO, ROLES } from './enums'
+
+export const tipoDocumentoSchema = z.object({
+  idTipoDocumento: z.number().int(),
+  codigo: z.string(), // DNI, CE, PAS, PTP
+  nombre: z.string(),
+  longitudMaxima: z.number().int(),
+})
+export type TipoDocumento = z.infer<typeof tipoDocumentoSchema>
+
+export const usuarioSchema = z.object({
+  idUsuario: z.number().int(),
+  nombres: z.string(),
+  apellidos: z.string(),
+  correo: z.email(),
+  telefono: z.string().nullable(),
+  idTipoDocumento: z.number().int().nullable(),
+  numeroDocumento: z.string().nullable(),
+  estado: z.enum(ESTADOS_USUARIO),
+  roles: z.array(z.enum(ROLES)),
+  ultimoAcceso: z.string().nullable(),
+})
+export type Usuario = z.infer<typeof usuarioSchema>
+
+const password = z
+  .string()
+  .min(8, 'Mínimo 8 caracteres')
+  .regex(/[A-Za-z]/, 'Debe tener al menos una letra')
+  .regex(/\d/, 'Debe tener al menos un número')
+
+/**
+ * Tipo y número de documento van juntos (CHECK chk_usuario_documento).
+ * La longitud exacta se valida contra tipos_documento.longitud_maxima.
+ */
+const documentoRefinement = <
+  T extends { idTipoDocumento?: number | null; numeroDocumento?: string | null },
+>(
+  v: T,
+  ctx: z.RefinementCtx,
+) => {
+  const tieneTipo = v.idTipoDocumento != null
+  const tieneNumero = !!v.numeroDocumento?.trim()
+  if (tieneTipo !== tieneNumero) {
+    ctx.addIssue({
+      code: 'custom',
+      path: [tieneTipo ? 'numeroDocumento' : 'idTipoDocumento'],
+      message: 'El tipo y el número de documento van juntos',
+    })
+  }
+}
+
+export const loginSchema = z.object({
+  correo: z.email('Correo no válido'),
+  password: z.string().min(1, 'Ingresa tu contraseña'),
+})
+export type LoginInput = z.infer<typeof loginSchema>
+
+export const registroSchema = z
+  .object({
+    nombres: z.string().trim().min(2, 'Ingresa tus nombres').max(100),
+    apellidos: z.string().trim().min(2, 'Ingresa tus apellidos').max(100),
+    correo: z.email('Correo no válido'),
+    telefono: z.string().trim().max(20).optional(),
+    idTipoDocumento: z.number().int().nullable().optional(),
+    numeroDocumento: z.string().trim().max(20).nullable().optional(),
+    password,
+    confirmarPassword: z.string(),
+  })
+  .superRefine((v, ctx) => {
+    documentoRefinement(v, ctx)
+    if (v.password !== v.confirmarPassword) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['confirmarPassword'],
+        message: 'Las contraseñas no coinciden',
+      })
+    }
+  })
+export type RegistroInput = z.infer<typeof registroSchema>
+
+export const recuperarSchema = z.object({ correo: z.email('Correo no válido') })
+export type RecuperarInput = z.infer<typeof recuperarSchema>
+
+export const perfilSchema = z
+  .object({
+    nombres: z.string().trim().min(2).max(100),
+    apellidos: z.string().trim().min(2).max(100),
+    telefono: z.string().trim().max(20).nullable().optional(),
+    idTipoDocumento: z.number().int().nullable().optional(),
+    numeroDocumento: z.string().trim().max(20).nullable().optional(),
+  })
+  .superRefine(documentoRefinement)
+export type PerfilInput = z.infer<typeof perfilSchema>
+
+export const crearUsuarioSchema = z
+  .object({
+    nombres: z.string().trim().min(2).max(100),
+    apellidos: z.string().trim().min(2).max(100),
+    correo: z.email('Correo no válido'),
+    rol: z.enum(ROLES),
+    idTipoDocumento: z.number().int().nullable().optional(),
+    numeroDocumento: z.string().trim().max(20).nullable().optional(),
+    especialidad: z.string().trim().max(150).optional(),
+    password,
+  })
+  .superRefine(documentoRefinement)
+export type CrearUsuarioInput = z.infer<typeof crearUsuarioSchema>
+
+export const sesionAuthSchema = z.object({
+  accessToken: z.string(),
+  usuario: usuarioSchema,
+})
+export type SesionAuth = z.infer<typeof sesionAuthSchema>

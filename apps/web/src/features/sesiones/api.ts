@@ -1,0 +1,64 @@
+import type {
+  Asistencia,
+  EstadoSesion,
+  GrabacionFormInput,
+  Sesion,
+  SesionFormInput,
+} from '@escuela/shared'
+import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
+import { http } from '@/lib/api-client'
+
+export const sesionesCursoQuery = (idCurso: number) =>
+  queryOptions({
+    queryKey: ['sesiones', 'curso', idCurso],
+    queryFn: () => http.get<Sesion[]>(`/cursos/${idCurso}/sesiones`),
+  })
+export const misSesionesQuery = queryOptions({
+  queryKey: ['sesiones', 'mias'],
+  queryFn: () => http.get<(Sesion & { curso: string })[]>('/mis-sesiones'),
+})
+export const asistenciasQuery = (idSesion: number) =>
+  queryOptions({
+    queryKey: ['asistencias', idSesion],
+    queryFn: () => http.get<Asistencia[]>(`/sesiones/${idSesion}/asistencias`),
+  })
+export const misAsistenciasQuery = (idCurso: number) =>
+  queryOptions({
+    queryKey: ['asistencias', 'mias', idCurso],
+    queryFn: () =>
+      http.get<{ idSesion: number; estado: Asistencia['estado'] }[]>(`/mis-asistencias/${idCurso}`),
+  })
+
+export function useSesionesDocente(idCurso: number) {
+  const qc = useQueryClient()
+  const invalidar = () => qc.invalidateQueries({ queryKey: ['sesiones'] })
+  return {
+    crear: useMutation({
+      mutationFn: (d: SesionFormInput) => http.post<Sesion>(`/cursos/${idCurso}/sesiones`, d),
+      onSuccess: invalidar,
+    }),
+    cambiarEstado: useMutation({
+      mutationFn: ({ idSesion, estado }: { idSesion: number; estado: EstadoSesion }) =>
+        http.patch<Sesion>(`/sesiones/${idSesion}/estado`, { estado }),
+      onSuccess: () => {
+        invalidar()
+        qc.invalidateQueries({ queryKey: ['asistencias'] })
+      },
+    }),
+    guardarGrabacion: useMutation({
+      mutationFn: ({ idSesion, ...d }: GrabacionFormInput & { idSesion: number }) =>
+        http.patch<Sesion>(`/sesiones/${idSesion}/grabacion`, d),
+      onSuccess: invalidar,
+    }),
+    guardarAsistencia: useMutation({
+      mutationFn: ({
+        idSesion,
+        asistencias,
+      }: {
+        idSesion: number
+        asistencias: Pick<Asistencia, 'idMatricula' | 'estado'>[]
+      }) => http.put(`/sesiones/${idSesion}/asistencias`, { asistencias }),
+      onSuccess: (_d, v) => qc.invalidateQueries({ queryKey: ['asistencias', v.idSesion] }),
+    }),
+  }
+}
