@@ -25,8 +25,10 @@ export function TarjetaCurso({ curso }: { curso: Curso }) {
       <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-white/65">{curso.descripcion}</p>
       <dl className="mt-auto grid grid-cols-3 gap-3 border-t border-white/10 pt-4 text-xs">
         <div>
-          <dt className="text-white/45">Nivel</dt>
-          <dd className="mt-0.5 font-medium text-white/90">{etiqueta(curso.nivel)}</dd>
+          <dt className="text-white/45">Clases</dt>
+          <dd className="mt-0.5 font-medium text-white/90">
+            {curso.modalidad === 'MIXTO' ? 'Ambas' : etiqueta(curso.modalidad)}
+          </dd>
         </div>
         <div>
           <dt className="text-white/45">Inicio</dt>

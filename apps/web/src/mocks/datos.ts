@@ -31,6 +31,8 @@ export interface UsuarioDb {
   idTipoDocumento: number | null
   numeroDocumento: string | null
   estado: EstadoUsuario
+  razonSocial: string | null
+  fotoUrl: string | null
   roles: Rol[]
   ultimoAcceso: string | null
 }
@@ -48,6 +50,7 @@ export interface CursoDb {
   fechaFin: string
   estado: EstadoCurso
   imagenUrl: string | null
+  idPrograma: number | null
   prerrequisitos: number[]
   docentes: { idDocente: number; esResponsable: boolean }[]
 }
@@ -112,6 +115,15 @@ export interface Db {
     codigo: string
     nombre: string
     longitudMaxima: number
+    activo: boolean
+  }[]
+  programas: { idPrograma: number; nombre: string; descripcion: string | null; orden: number }[]
+  codigosVerificacion: {
+    idUsuario: number
+    codigo: string
+    accion: string
+    expira: string
+    usado: boolean
   }[]
   usuarios: UsuarioDb[]
   docentes: { idDocente: number; idUsuario: number; especialidad: string | null }[]
@@ -184,6 +196,7 @@ export interface Db {
     contenido: string
     fechaPublicacion: string
     fechaExpiracion: string | null
+    imagenUrl: string | null
   }[]
 }
 
@@ -204,16 +217,59 @@ export function crearDbInicial(): Db {
         codigo: 'DNI',
         nombre: 'Documento Nacional de Identidad',
         longitudMaxima: 8,
+        activo: true,
       },
-      { idTipoDocumento: 2, codigo: 'CE', nombre: 'Carné de extranjería', longitudMaxima: 12 },
-      { idTipoDocumento: 3, codigo: 'PAS', nombre: 'Pasaporte', longitudMaxima: 12 },
+      {
+        idTipoDocumento: 2,
+        codigo: 'CE',
+        nombre: 'Carné de extranjería',
+        longitudMaxima: 12,
+        activo: true,
+      },
+      { idTipoDocumento: 3, codigo: 'PAS', nombre: 'Pasaporte', longitudMaxima: 12, activo: true },
       {
         idTipoDocumento: 4,
         codigo: 'PTP',
         nombre: 'Permiso Temporal de Permanencia',
         longitudMaxima: 15,
+        activo: false,
+      },
+      {
+        idTipoDocumento: 5,
+        codigo: 'RUC10',
+        nombre: 'RUC de persona natural',
+        longitudMaxima: 11,
+        activo: true,
+      },
+      {
+        idTipoDocumento: 6,
+        codigo: 'RUC20',
+        nombre: 'RUC de persona jurídica',
+        longitudMaxima: 11,
+        activo: true,
       },
     ],
+    programas: [
+      {
+        idPrograma: 1,
+        nombre: 'Especialización BIM',
+        descripcion: 'Ruta de modelado y coordinación BIM: se lleva en orden, de BIM 1 a BIM 2.',
+        orden: 1,
+      },
+      {
+        idPrograma: 2,
+        nombre: 'Costos y planificación de obras',
+        descripcion: 'Metrados, presupuestos y cronogramas de obra.',
+        orden: 2,
+      },
+      {
+        idPrograma: 3,
+        nombre: 'Dibujo técnico',
+        descripcion: 'Bases del dibujo asistido por computadora.',
+        orden: 3,
+      },
+    ],
+    codigosVerificacion: [],
     usuarios: [
       u(1, 'Rosa', 'Mendoza Huamán', 'admin@escueladigital.pe', ['ADMIN'], 1, '41234567'),
       u(2, 'Carlos', 'Rojas Paredes', 'docente@escueladigital.pe', ['DOCENTE'], 1, '42345678'),
@@ -237,11 +293,12 @@ export function crearDbInicial(): Db {
       {
         idCurso: 1,
         codigo: 'BIM-1',
+        idPrograma: 1,
         nombre: 'BIM 1: Modelado arquitectónico con Revit',
         descripcion:
           'Aprende a modelar un proyecto arquitectónico completo en Revit: muros, pisos, techos, escaleras, vistas, tablas y láminas listas para imprimir.',
         nivel: 'BASICO',
-        modalidad: 'VIRTUAL',
+        modalidad: 'MIXTO',
         duracionHoras: 40,
         capacidadMaxima: 30,
         notaAprobatoria: 11,
@@ -255,11 +312,12 @@ export function crearDbInicial(): Db {
       {
         idCurso: 2,
         codigo: 'BIM-2',
+        idPrograma: 1,
         nombre: 'BIM 2: Coordinación y modelado estructural',
         descripcion:
           'Modelado estructural, familias paramétricas y coordinación entre especialidades con detección de interferencias.',
         nivel: 'INTERMEDIO',
-        modalidad: 'VIRTUAL',
+        modalidad: 'SINCRONO',
         duracionHoras: 48,
         capacidadMaxima: 25,
         notaAprobatoria: 12,
@@ -276,11 +334,12 @@ export function crearDbInicial(): Db {
       {
         idCurso: 3,
         codigo: 'ACAD-2D',
+        idPrograma: 3,
         nombre: 'AutoCAD 2D para construcción',
         descripcion:
           'Dibujo técnico de planos de arquitectura e ingeniería con AutoCAD, desde cero hasta la impresión a escala.',
         nivel: 'BASICO',
-        modalidad: 'VIRTUAL',
+        modalidad: 'ASINCRONO',
         duracionHoras: 32,
         capacidadMaxima: 3,
         notaAprobatoria: 11,
@@ -294,11 +353,12 @@ export function crearDbInicial(): Db {
       {
         idCurso: 4,
         codigo: 'S10-PRES',
+        idPrograma: 2,
         nombre: 'Metrados y presupuestos con S10',
         descripcion:
           'Elabora metrados, análisis de precios unitarios y presupuestos de obra con S10 2005.',
         nivel: 'INTERMEDIO',
-        modalidad: 'HIBRIDO',
+        modalidad: 'MIXTO',
         duracionHoras: 36,
         capacidadMaxima: 35,
         notaAprobatoria: 13,
@@ -312,10 +372,11 @@ export function crearDbInicial(): Db {
       {
         idCurso: 5,
         codigo: 'MSP-OBRA',
+        idPrograma: 2,
         nombre: 'Planificación de obras con MS Project',
         descripcion: 'Cronogramas, ruta crítica, recursos y seguimiento de obra.',
         nivel: 'AVANZADO',
-        modalidad: 'VIRTUAL',
+        modalidad: 'SINCRONO',
         duracionHoras: 24,
         capacidadMaxima: 30,
         notaAprobatoria: 12,
@@ -376,6 +437,7 @@ export function crearDbInicial(): Db {
           'Revisen el módulo 1 antes de la primera clase en vivo. Necesitarán Revit 2025 instalado y el archivo de plantilla que está en materiales.',
         fechaPublicacion: enDias(-9),
         fechaExpiracion: null,
+        imagenUrl: null,
       },
       {
         idAnuncio: 2,
@@ -386,6 +448,7 @@ export function crearDbInicial(): Db {
           'Ya pueden rendir la práctica calificada del módulo 1. Tienen 2 intentos y 30 minutos.',
         fechaPublicacion: enDias(-2),
         fechaExpiracion: enDias(10),
+        imagenUrl: null,
       },
     ],
   }
@@ -479,6 +542,15 @@ export function crearDbInicial(): Db {
   }
   db.materiales.push(
     {
+      idMaterial: 4,
+      idCurso: 2,
+      idLeccion: 12,
+      idSesion: null,
+      titulo: 'Detalle de zapatas (DWG)',
+      url: '#',
+      tipoArchivo: 'DWG',
+    },
+    {
       idMaterial: 1,
       idCurso: 2,
       idLeccion: null,
@@ -509,26 +581,22 @@ export function crearDbInicial(): Db {
 
   // Progreso en BIM 2.
   const leccionesBim2 = db.lecciones.filter((l) => l.idCurso === 2)
-  leccionesBim2
-    .slice(0, 5)
-    .forEach((l) =>
-      db.progreso.push({
-        idMatricula: 4,
-        idLeccion: l.idLeccion,
-        completada: true,
-        fechaCompletado: enDias(-6),
-      }),
-    )
-  leccionesBim2
-    .slice(0, 2)
-    .forEach((l) =>
-      db.progreso.push({
-        idMatricula: 5,
-        idLeccion: l.idLeccion,
-        completada: true,
-        fechaCompletado: enDias(-7),
-      }),
-    )
+  leccionesBim2.slice(0, 5).forEach((l) =>
+    db.progreso.push({
+      idMatricula: 4,
+      idLeccion: l.idLeccion,
+      completada: true,
+      fechaCompletado: enDias(-6),
+    }),
+  )
+  leccionesBim2.slice(0, 2).forEach((l) =>
+    db.progreso.push({
+      idMatricula: 5,
+      idLeccion: l.idLeccion,
+      completada: true,
+      fechaCompletado: enDias(-7),
+    }),
+  )
   db.lecciones
     .filter((l) => l.idCurso === 1)
     .forEach((l) => {
@@ -553,7 +621,7 @@ export function crearDbInicial(): Db {
       true,
     ),
     ses(2, 2, 1, 'Clase 2: Columnas, vigas y losas', -3, 'FINALIZADA', null, false),
-    ses(3, 2, 2, 'Clase 3: Metrados desde el modelo', 2, 'PROGRAMADA', null, false),
+    ses(3, 2, 2, 'Clase 3: Metrados desde el modelo', 0, 'PROGRAMADA', null, false, 15),
     ses(4, 2, 1, 'Clase 4: Coordinación y Navisworks', 9, 'PROGRAMADA', null, false),
   )
   db.asistencias.push(
@@ -725,6 +793,8 @@ function u(
     telefono: null,
     idTipoDocumento,
     numeroDocumento,
+    razonSocial: null,
+    fotoUrl: null,
     estado: 'ACTIVO',
     roles,
     ultimoAcceso: null,
@@ -762,10 +832,13 @@ function ses(
   estado: EstadoSesion,
   urlGrabacion: string | null,
   grabacionVisible: boolean,
+  /** Si se indica, la sesión empieza dentro de estos minutos (para mostrar la alerta de clase). */
+  enMinutos?: number,
 ): Db['sesiones'][number] {
   // 7:00 p. m. de Lima = 00:00 UTC del día siguiente.
   const base = new Date(Date.now() + dias * DIA)
   base.setUTCHours(24, 0, 0, 0)
+  if (enMinutos !== undefined) base.setTime(Date.now() + enMinutos * 60_000)
   return {
     idSesion,
     idCurso,

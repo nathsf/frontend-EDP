@@ -1,4 +1,5 @@
 import {
+  type Pregunta,
   type PreguntaFormInput,
   TIPOS_PREGUNTA,
   etiqueta,
@@ -8,7 +9,8 @@ import {
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { ArrowLeftIcon, CheckIcon, PlusIcon, Trash2Icon, XIcon } from 'lucide-react'
+import { ArrowLeftIcon, CheckIcon, PencilIcon, PlusIcon, Trash2Icon, XIcon } from 'lucide-react'
+import { useState } from 'react'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -39,6 +41,7 @@ function Constructor() {
   const suma = ev.preguntas.reduce((s, p) => s + p.puntaje, 0)
   const errorPuntajes = validarPuntajes(ev)
   const onError = (e: unknown) => toast.error(mensajeDeError(e))
+  const [editando, setEditando] = useState<number | null>(null)
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -104,53 +107,79 @@ function Constructor() {
       </div>
 
       <ol className="space-y-4">
-        {ev.preguntas.map((p, i) => (
-          <li key={p.idPregunta} className="rounded-xl border border-white/12 bg-card p-5">
-            <div className="flex items-start gap-3">
-              <span className="font-display text-sm font-bold text-primary">{i + 1}.</span>
-              <div className="flex-1">
-                <p className="font-medium">{p.enunciado}</p>
-                <p className="mt-1 text-xs text-white/45">
-                  {etiqueta(p.tipo)} · {p.puntaje} pts
-                </p>
-                {p.alternativas.length > 0 && (
-                  <ul className="mt-3 space-y-1.5">
-                    {p.alternativas.map((a) => (
-                      <li
-                        key={a.idAlternativa}
-                        className={cn(
-                          'flex items-center gap-2 text-sm',
-                          a.esCorrecta ? 'text-success' : 'text-white/70',
-                        )}
-                      >
-                        {a.esCorrecta ? (
-                          <CheckIcon className="size-4" />
-                        ) : (
-                          <XIcon className="size-4 text-white/25" />
-                        )}
-                        {a.texto}
-                      </li>
-                    ))}
-                  </ul>
+        {ev.preguntas.map((p, i) =>
+          editando === p.idPregunta ? (
+            <li key={p.idPregunta}>
+              <FormPregunta
+                pregunta={p}
+                numero={i + 1}
+                restante={Math.max(0, ev.puntajeMaximo - suma + p.puntaje)}
+                onCancel={() => setEditando(null)}
+                onSubmit={async (d) => {
+                  await acc.editarPregunta.mutateAsync({ idPregunta: p.idPregunta, ...d })
+                  setEditando(null)
+                }}
+              />
+            </li>
+          ) : (
+            <li key={p.idPregunta} className="rounded-xl border border-white/12 bg-card p-5">
+              <div className="flex items-start gap-3">
+                <span className="font-display text-sm font-bold text-primary">{i + 1}.</span>
+                <div className="flex-1">
+                  <p className="font-medium">{p.enunciado}</p>
+                  <p className="mt-1 text-xs text-white/45">
+                    {etiqueta(p.tipo)} · {p.puntaje} pts
+                  </p>
+                  {p.alternativas.length > 0 && (
+                    <ul className="mt-3 space-y-1.5">
+                      {p.alternativas.map((a) => (
+                        <li
+                          key={a.idAlternativa}
+                          className={cn(
+                            'flex items-center gap-2 text-sm',
+                            a.esCorrecta ? 'text-success' : 'text-white/70',
+                          )}
+                        >
+                          {a.esCorrecta ? (
+                            <CheckIcon className="size-4" />
+                          ) : (
+                            <XIcon className="size-4 text-white/25" />
+                          )}
+                          {a.texto}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                {borrador && (
+                  <div className="flex">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label="Editar pregunta"
+                      onClick={() => setEditando(p.idPregunta)}
+                    >
+                      <PencilIcon />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label="Eliminar pregunta"
+                      onClick={() => acc.eliminarPregunta.mutate(p.idPregunta, { onError })}
+                    >
+                      <Trash2Icon />
+                    </Button>
+                  </div>
                 )}
               </div>
-              {borrador && (
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  aria-label="Eliminar pregunta"
-                  onClick={() => acc.eliminarPregunta.mutate(p.idPregunta, { onError })}
-                >
-                  <Trash2Icon />
-                </Button>
-              )}
-            </div>
-          </li>
-        ))}
+            </li>
+          ),
+        )}
       </ol>
 
       {borrador ? (
-        <NuevaPregunta
+        <FormPregunta
+          key={ev.preguntas.length}
           onSubmit={(d) => acc.agregarPregunta.mutateAsync({ idEvaluacion: ev.idEvaluacion, ...d })}
           restante={Math.max(0, ev.puntajeMaximo - suma)}
         />
@@ -163,24 +192,41 @@ function Constructor() {
   )
 }
 
-function NuevaPregunta({
+/** Formulario para agregar una pregunta o, si recibe `pregunta`, editarla en su lugar. */
+function FormPregunta({
   onSubmit,
   restante,
+  pregunta,
+  numero,
+  onCancel,
 }: {
   onSubmit: (d: PreguntaFormInput) => Promise<unknown>
   restante: number
+  pregunta?: Pregunta
+  numero?: number
+  onCancel?: () => void
 }) {
   const form = useForm<PreguntaFormInput>({
     resolver: zodResolver(preguntaFormSchema),
-    defaultValues: {
-      enunciado: '',
-      tipo: 'OPCION_UNICA',
-      puntaje: restante || 1,
-      alternativas: [
-        { texto: '', esCorrecta: true },
-        { texto: '', esCorrecta: false },
-      ],
-    },
+    defaultValues: pregunta
+      ? {
+          enunciado: pregunta.enunciado,
+          tipo: pregunta.tipo,
+          puntaje: pregunta.puntaje,
+          alternativas: pregunta.alternativas.map((a) => ({
+            texto: a.texto,
+            esCorrecta: a.esCorrecta,
+          })),
+        }
+      : {
+          enunciado: '',
+          tipo: 'OPCION_UNICA',
+          puntaje: restante || 1,
+          alternativas: [
+            { texto: '', esCorrecta: true },
+            { texto: '', esCorrecta: false },
+          ],
+        },
   })
   const alts = useFieldArray({ control: form.control, name: 'alternativas' })
   const tipo = form.watch('tipo')
@@ -189,11 +235,12 @@ function NuevaPregunta({
   return (
     <form
       noValidate
-      className="marco mt-8 grid gap-4 p-6"
+      className={cn('marco grid gap-4 p-6', pregunta ? 'border-primary/60' : 'mt-8')}
       onSubmit={form.handleSubmit(async (d) => {
         try {
           await onSubmit(d)
-          toast.success('Pregunta agregada')
+          toast.success(pregunta ? 'Pregunta actualizada' : 'Pregunta agregada')
+          if (pregunta) return
           form.reset({
             enunciado: '',
             tipo: d.tipo,
@@ -208,7 +255,7 @@ function NuevaPregunta({
         }
       })}
     >
-      <h2 className="font-bold">Agregar pregunta</h2>
+      <h2 className="font-bold">{pregunta ? `Editar pregunta ${numero}` : 'Agregar pregunta'}</h2>
       <Field label="Enunciado" htmlFor="enunciado" error={errors.enunciado?.message}>
         <Textarea id="enunciado" rows={2} {...form.register('enunciado')} />
       </Field>
@@ -298,10 +345,15 @@ function NuevaPregunta({
           </div>
         </div>
       )}
-      <div>
+      <div className="flex gap-2">
         <Button type="submit" variant="solid" disabled={form.formState.isSubmitting}>
-          Guardar pregunta
+          {pregunta ? 'Guardar cambios' : 'Guardar pregunta'}
         </Button>
+        {onCancel && (
+          <Button type="button" variant="ghost" onClick={onCancel}>
+            Cancelar
+          </Button>
+        )}
       </div>
     </form>
   )

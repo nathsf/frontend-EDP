@@ -3,6 +3,7 @@ import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { ArrowLeftIcon, CornerDownRightIcon } from 'lucide-react'
 import { toast } from 'sonner'
+import { Avatar } from '@/components/avatar'
 import { Button } from '@/components/ui/button'
 import { Alert } from '@/components/ui/misc'
 import { useUsuario } from '@/features/auth/sesion'
@@ -56,19 +57,36 @@ function DetalleCurso() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]">
         <article className="marco p-7 sm:p-10">
-          <span className="pildora">{curso.codigo}</span>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="pildora">{curso.codigo}</span>
+            {curso.programa && (
+              <Link
+                to="/"
+                search={{ programa: curso.programa.idPrograma }}
+                className="text-sm text-primary underline-offset-4 hover:underline"
+              >
+                Programa: {curso.programa.nombre}
+              </Link>
+            )}
+          </div>
           <h1 className="mt-5 text-3xl leading-tight font-bold sm:text-4xl">{curso.nombre}</h1>
           <p className="mt-4 text-[17px] leading-relaxed text-white/80">{curso.descripcion}</p>
 
           <h2 className="mt-10 text-lg font-bold">Docentes</h2>
           <ul className="mt-3 grid gap-3 sm:grid-cols-2">
             {curso.docentes.map((d) => (
-              <li key={d.idDocente} className="rounded-xl border border-white/12 p-4">
-                <p className="font-medium">{d.nombreCompleto}</p>
-                <p className="text-sm text-muted-foreground">{d.especialidad}</p>
-                {d.esResponsable && (
-                  <p className="mt-2 text-xs text-primary">Docente responsable</p>
-                )}
+              <li
+                key={d.idDocente}
+                className="flex items-center gap-4 rounded-xl border border-white/12 p-4"
+              >
+                <Avatar nombre={d.nombreCompleto} fotoUrl={d.fotoUrl} className="size-14" />
+                <div className="min-w-0">
+                  <p className="font-medium">{d.nombreCompleto}</p>
+                  <p className="text-sm text-muted-foreground">{d.especialidad}</p>
+                  {d.esResponsable && (
+                    <p className="mt-1 text-xs text-primary">Docente responsable</p>
+                  )}
+                </div>
               </li>
             ))}
           </ul>
@@ -103,7 +121,7 @@ function DetalleCurso() {
               ['Inicio', formatoFecha(curso.fechaInicio + 'T17:00:00Z')],
               ['Fin', formatoFecha(curso.fechaFin + 'T17:00:00Z')],
               ['Duración', `${curso.duracionHoras} horas`],
-              ['Modalidad', etiqueta(curso.modalidad)],
+              ['Clases', `Virtual, ${etiqueta(curso.modalidad).toLowerCase()}`],
               ['Nivel', etiqueta(curso.nivel)],
               ['Nota aprobatoria', `${curso.notaAprobatoria} / 20`],
               ['Responsable', responsable?.nombreCompleto ?? 'Por asignar'],

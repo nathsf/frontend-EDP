@@ -4,6 +4,7 @@ import {
   BookOpenIcon,
   ClipboardListIcon,
   IdCardIcon,
+  LayersIcon,
   LayoutDashboardIcon,
   UsersIcon,
 } from 'lucide-react'
@@ -18,6 +19,7 @@ export const Route = createFileRoute('/admin')({
       items={[
         { to: '/admin', label: 'Panel y reportes', icon: LayoutDashboardIcon, exact: true },
         { to: '/admin/usuarios', label: 'Usuarios y docentes', icon: UsersIcon },
+        { to: '/admin/programas', label: 'Programas', icon: LayersIcon },
         { to: '/admin/cursos', label: 'Cursos', icon: BookOpenIcon },
         { to: '/admin/matriculas', label: 'Matrículas', icon: ClipboardListIcon },
         { to: '/admin/certificados', label: 'Certificados', icon: AwardIcon },

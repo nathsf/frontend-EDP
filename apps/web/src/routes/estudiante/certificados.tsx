@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Alert, EmptyState, PageHeader, Skeleton } from '@/components/ui/misc'
 import { useUsuario } from '@/features/auth/sesion'
 import { misCertificadosQuery } from '@/features/certificados/api'
+import { BotonPdf } from '@/features/certificados/components/boton-pdf'
 import { formatoFecha } from '@/lib/fechas'
 
 export const Route = createFileRoute('/estudiante/certificados')({ component: Certificados })
@@ -64,12 +65,14 @@ function Certificados() {
                       Verificar <ExternalLinkIcon />
                     </Link>
                   </Button>
-                  {c.urlPdf && (
+                  {c.urlPdf ? (
                     <Button size="sm" asChild>
                       <a href={c.urlPdf} download>
                         <DownloadIcon /> PDF
                       </a>
                     </Button>
+                  ) : (
+                    <BotonPdf certificado={c} />
                   )}
                 </div>
               </div>

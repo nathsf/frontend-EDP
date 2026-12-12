@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/table'
 import { certificadosAdminQuery, useAccionesCertificado } from '@/features/certificados/api'
 import { matriculasAdminQuery } from '@/features/matriculas/api'
+import { BotonPdf } from '@/features/certificados/components/boton-pdf'
 import { mensajeDeError } from '@/lib/api-client'
 import { formatoFecha } from '@/lib/fechas'
 
@@ -106,20 +107,23 @@ function CertificadosAdmin() {
                   <EstadoBadge estado={c.estado} />
                 </TableCell>
                 <TableCell className="text-right">
-                  {c.estado === 'EMITIDO' && (
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      onClick={() =>
-                        anular.mutate(c.idCertificado, {
-                          onSuccess: () => toast.success('Certificado anulado'),
-                          onError,
-                        })
-                      }
-                    >
-                      Anular
-                    </Button>
-                  )}
+                  <div className="flex justify-end gap-2">
+                    <BotonPdf certificado={c} variant="ghost" />
+                    {c.estado === 'EMITIDO' && (
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        onClick={() =>
+                          anular.mutate(c.idCertificado, {
+                            onSuccess: () => toast.success('Certificado anulado'),
+                            onError,
+                          })
+                        }
+                      >
+                        Anular
+                      </Button>
+                    )}
+                  </div>
                 </TableCell>
               </TableRow>
             ))}

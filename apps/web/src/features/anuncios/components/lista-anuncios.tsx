@@ -18,6 +18,14 @@ export function ListaAnuncios({ idCurso }: { idCurso: number }) {
               {a.autor} · {formatoFechaHora(a.fechaPublicacion)}
             </p>
           </div>
+          {a.imagenUrl && (
+            <img
+              src={a.imagenUrl}
+              alt=""
+              loading="lazy"
+              className="mt-3 max-h-80 w-full rounded-lg border border-white/10 object-cover"
+            />
+          )}
           <p className="mt-2 text-sm leading-relaxed whitespace-pre-line text-white/80">
             {a.contenido}
           </p>

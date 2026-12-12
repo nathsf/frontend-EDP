@@ -90,3 +90,12 @@ describe('transiciones', () => {
     expect(puedeTransicionar(TRANSICIONES_CURSO, 'BORRADOR', 'PUBLICADO')).toBe(true)
   })
 })
+
+import { esRucValido } from './documentos'
+describe('documentos', () => {
+  it('valida el dígito verificador del RUC', () => {
+    expect(esRucValido('20131312955')).toBe(true) // SUNAT
+    expect(esRucValido('20131312954')).toBe(false)
+    expect(esRucValido('12345678901')).toBe(false)
+  })
+})

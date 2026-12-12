@@ -15,8 +15,12 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { cursosAdminQuery, useGuardarCurso } from '@/features/cursos/api'
+import { cursosAdminQuery, useGuardarCurso, useMatricularEstudiantes } from '@/features/cursos/api'
 import { FormCurso } from '@/features/cursos/components/form-curso'
+import {
+  SelectorEstudiantes,
+  avisarResultadoMatricula,
+} from '@/features/cursos/components/selector-estudiantes'
 import { mensajeDeError } from '@/lib/api-client'
 import { formatoFecha } from '@/lib/fechas'
 
@@ -27,6 +31,8 @@ function CursosAdmin() {
   const guardar = useGuardarCurso()
   const navigate = useNavigate()
   const [nuevo, setNuevo] = useState(false)
+  const [seleccion, setSeleccion] = useState<number[]>([])
+  const matricular = useMatricularEstudiantes()
   return (
     <>
       <PageHeader
@@ -104,12 +110,31 @@ function CursosAdmin() {
                 const c = await guardar.mutateAsync(d)
                 setNuevo(false)
                 toast.success('Curso creado en borrador')
+                if (seleccion.length) {
+                  await matricular
+                    .mutateAsync({ idCurso: c.idCurso, idsEstudiantes: seleccion })
+                    .then(avisarResultadoMatricula)
+                    .catch((e) => toast.error(mensajeDeError(e)))
+                  setSeleccion([])
+                }
                 navigate({ to: '/admin/cursos/$idCurso', params: { idCurso: c.idCurso } })
               } catch (e) {
                 toast.error(mensajeDeError(e))
               }
             }}
-          />
+          >
+            <details className="rounded-lg border border-white/12 p-4 open:pb-5">
+              <summary className="cursor-pointer text-sm font-medium">
+                Matricular estudiantes ahora (opcional)
+                {seleccion.length > 0 && (
+                  <span className="ml-2 text-primary">{seleccion.length} seleccionados</span>
+                )}
+              </summary>
+              <div className="mt-3">
+                <SelectorEstudiantes seleccion={seleccion} onChange={setSeleccion} />
+              </div>
+            </details>
+          </FormCurso>
         </DialogContent>
       </Dialog>
     </>

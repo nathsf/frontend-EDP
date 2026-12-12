@@ -1,8 +1,6 @@
 import {
-  type AnuncioFormInput,
   type EvaluacionFormInput,
   TIPOS_EVALUACION,
-  anuncioFormSchema,
   etiqueta,
   evaluacionFormSchema,
 } from '@escuela/shared'
@@ -34,14 +32,14 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { useCrearAnuncio } from '@/features/anuncios/api'
-import { ListaAnuncios } from '@/features/anuncios/components/lista-anuncios'
+import { PanelAnuncios } from '@/features/anuncios/components/panel-anuncios'
 import { useUsuario } from '@/features/auth/sesion'
 import { EditorContenido } from '@/features/contenido/components/editor-contenido'
 import { cursoQuery } from '@/features/cursos/api'
 import { evaluacionesCursoQuery, useConstructorEvaluaciones } from '@/features/evaluaciones/api'
 import { matriculasCursoQuery, useFinalizarMatricula } from '@/features/matriculas/api'
 import { SesionesDocente } from '@/features/sesiones/components/sesiones-docente'
+import { AlertaClaseEnVivo } from '@/features/sesiones/components/alerta-clase'
 import { mensajeDeError } from '@/lib/api-client'
 import { formatoFecha, formatoFechaHora, localLimaAIso } from '@/lib/fechas'
 
@@ -90,6 +88,7 @@ function CursoDocente() {
           </p>
         </div>
       </div>
+      <AlertaClaseEnVivo idCurso={idCurso} />
       <Tabs
         value={tab}
         onValueChange={(v) => navigate({ search: { tab: v as (typeof TABS)[number] } })}
@@ -118,7 +117,7 @@ function CursoDocente() {
           />
         </TabsContent>
         <TabsContent value="anuncios">
-          <AnunciosDocente idCurso={idCurso} />
+          <PanelAnuncios idCurso={idCurso} />
         </TabsContent>
       </Tabs>
     </>
@@ -405,55 +404,6 @@ function NotasFinales({
           })}
         </TableBody>
       </Table>
-    </div>
-  )
-}
-
-function AnunciosDocente({ idCurso }: { idCurso: number }) {
-  const crear = useCrearAnuncio(idCurso)
-  const form = useForm<AnuncioFormInput>({
-    resolver: zodResolver(anuncioFormSchema),
-    defaultValues: { titulo: '', contenido: '' },
-  })
-  const { errors } = form.formState
-  return (
-    <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
-      <form
-        className="h-fit rounded-xl border border-white/12 bg-card p-5"
-        noValidate
-        onSubmit={form.handleSubmit((d) =>
-          crear.mutate(
-            {
-              ...d,
-              fechaExpiracion: d.fechaExpiracion ? localLimaAIso(d.fechaExpiracion) : undefined,
-            },
-            {
-              onSuccess: () => {
-                toast.success('Anuncio publicado. Se notificará a los matriculados.')
-                form.reset()
-              },
-              onError: (e) => toast.error(mensajeDeError(e)),
-            },
-          ),
-        )}
-      >
-        <h3 className="font-bold">Nuevo anuncio</h3>
-        <div className="mt-4 grid gap-4">
-          <Field label="Título" htmlFor="a-titulo" error={errors.titulo?.message}>
-            <Input id="a-titulo" {...form.register('titulo')} />
-          </Field>
-          <Field label="Mensaje" htmlFor="a-contenido" error={errors.contenido?.message}>
-            <Textarea id="a-contenido" rows={5} {...form.register('contenido')} />
-          </Field>
-          <Field label="Visible hasta (opcional)" htmlFor="a-exp">
-            <Input id="a-exp" type="datetime-local" {...form.register('fechaExpiracion')} />
-          </Field>
-          <Button type="submit" variant="solid" disabled={crear.isPending}>
-            Publicar anuncio
-          </Button>
-        </div>
-      </form>
-      <ListaAnuncios idCurso={idCurso} />
     </div>
   )
 }

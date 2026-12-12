@@ -34,6 +34,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { tiposDocumentoQuery } from '@/features/auth/api'
+import { CampoDocumento } from '@/features/auth/components/campo-documento'
 import { useCambiarEstadoUsuario, useCrearUsuario, usuariosQuery } from '@/features/usuarios/api'
 import { mensajeDeError } from '@/lib/api-client'
 import { formatoFechaHora } from '@/lib/fechas'
@@ -158,7 +159,6 @@ function Usuarios() {
 
 function DialogNuevoUsuario({ onClose }: { onClose: () => void }) {
   const crear = useCrearUsuario()
-  const { data: tipos } = useQuery(tiposDocumentoQuery)
   const form = useForm<CrearUsuarioInput>({
     resolver: zodResolver(crearUsuarioSchema),
     defaultValues: {
@@ -169,6 +169,8 @@ function DialogNuevoUsuario({ onClose }: { onClose: () => void }) {
       idTipoDocumento: 1,
       numeroDocumento: '',
       especialidad: '',
+      razonSocial: '',
+      fotoUrl: '',
       password: '',
     },
   })
@@ -196,6 +198,7 @@ function DialogNuevoUsuario({ onClose }: { onClose: () => void }) {
             }),
           )}
         >
+          <CampoDocumento form={form} />
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Nombres" htmlFor="nombres" error={errors.nombres?.message}>
               <Input id="nombres" {...form.register('nombres')} />
@@ -218,34 +221,24 @@ function DialogNuevoUsuario({ onClose }: { onClose: () => void }) {
               </NativeSelect>
             </Field>
           </div>
-          <div className="grid gap-4 sm:grid-cols-[140px_1fr]">
-            <Field label="Documento" htmlFor="tipo" error={errors.idTipoDocumento?.message}>
-              <NativeSelect
-                id="tipo"
-                {...form.register('idTipoDocumento', {
-                  setValueAs: (v) => (v === '' || v == null ? null : Number(v)),
-                })}
-              >
-                <option value="">Ninguno</option>
-                {tipos?.map((t) => (
-                  <option key={t.idTipoDocumento} value={t.idTipoDocumento}>
-                    {t.codigo}
-                  </option>
-                ))}
-              </NativeSelect>
-            </Field>
-            <Field label="Número" htmlFor="numero" error={errors.numeroDocumento?.message}>
-              <Input id="numero" {...form.register('numeroDocumento')} />
-            </Field>
-          </div>
           {rol === 'DOCENTE' && (
-            <Field label="Especialidad" htmlFor="especialidad">
-              <Input
-                id="especialidad"
-                placeholder="Por ejemplo: Modelado BIM y Revit"
-                {...form.register('especialidad')}
-              />
-            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Especialidad" htmlFor="especialidad">
+                <Input
+                  id="especialidad"
+                  placeholder="Por ejemplo: Modelado BIM y Revit"
+                  {...form.register('especialidad')}
+                />
+              </Field>
+              <Field
+                label="Foto (URL)"
+                htmlFor="foto"
+                error={errors.fotoUrl?.message}
+                hint="Se muestra junto al nombre en los cursos"
+              >
+                <Input id="foto" type="url" placeholder="https://…" {...form.register('fotoUrl')} />
+              </Field>
+            </div>
           )}
           <Field
             label="Contraseña inicial"

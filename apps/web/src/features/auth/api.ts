@@ -1,4 +1,5 @@
 import type {
+  ConsultaDocumento,
   LoginInput,
   PerfilInput,
   RegistroInput,
@@ -49,5 +50,29 @@ export function useActualizarPerfil() {
   return useMutation({
     mutationFn: (datos: PerfilInput) => http.patch<Usuario>('/auth/perfil', datos),
     onSuccess: (u) => sesion.actualizarUsuario(u),
+  })
+}
+
+export const tiposDocumentoAdminQuery = queryOptions({
+  queryKey: ['tipos-documento', 'admin'],
+  queryFn: () => http.get<(TipoDocumento & { usuarios: number })[]>('/admin/tipos-documento'),
+})
+
+export function useCambiarTipoDocumento() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ idTipoDocumento, activo }: { idTipoDocumento: number; activo: boolean }) =>
+      http.patch<TipoDocumento>(`/tipos-documento/${idTipoDocumento}`, { activo }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['tipos-documento'] }),
+  })
+}
+
+/** Consulta RENIEC (DNI) o SUNAT (RUC10/RUC20) a través del API. */
+export function useConsultaDocumento() {
+  return useMutation({
+    mutationFn: ({ tipo, numero }: { tipo: string; numero: string }) =>
+      http.get<ConsultaDocumento>(
+        `/consultas/${encodeURIComponent(tipo)}/${encodeURIComponent(numero)}`,
+      ),
   })
 }

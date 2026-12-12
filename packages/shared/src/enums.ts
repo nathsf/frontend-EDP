@@ -21,7 +21,11 @@ export type EstadoCurso = (typeof ESTADOS_CURSO)[number]
 export const NIVELES_CURSO = ['BASICO', 'INTERMEDIO', 'AVANZADO'] as const
 export type NivelCurso = (typeof NIVELES_CURSO)[number]
 
-export const MODALIDADES_CURSO = ['VIRTUAL', 'PRESENCIAL', 'HIBRIDO'] as const
+/**
+ * Todos los cursos son virtuales. La modalidad indica cómo se dictan:
+ * SINCRONO (clases en vivo), ASINCRONO (a su ritmo, con grabaciones) o MIXTO (ambos).
+ */
+export const MODALIDADES_CURSO = ['SINCRONO', 'ASINCRONO', 'MIXTO'] as const
 export type ModalidadCurso = (typeof MODALIDADES_CURSO)[number]
 
 export const TIPOS_LECCION = ['VIDEO', 'DOCUMENTO', 'ENLACE', 'TEXTO'] as const
@@ -99,9 +103,9 @@ export const ETIQUETAS: Record<string, string> = {
   BASICO: 'Básico',
   INTERMEDIO: 'Intermedio',
   AVANZADO: 'Avanzado',
-  VIRTUAL: 'Virtual',
-  PRESENCIAL: 'Presencial',
-  HIBRIDO: 'Híbrido',
+  SINCRONO: 'Síncrono',
+  ASINCRONO: 'Asíncrono',
+  MIXTO: 'Síncrono y asíncrono',
   ACTIVO: 'Activo',
   INACTIVO: 'Inactivo',
   BLOQUEADO: 'Bloqueado',

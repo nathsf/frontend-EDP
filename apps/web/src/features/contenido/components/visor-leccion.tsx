@@ -15,9 +15,14 @@ export function VisorLeccion({
       {leccion.tipo === 'VIDEO' && leccion.urlContenido && (
         <div className="aspect-video overflow-hidden rounded-xl border border-white/12 bg-black">
           {/\.(mp4|webm|m3u8)(\?|$)/i.test(leccion.urlContenido) ? (
+            // Sin botón de descarga ni menú contextual. La protección real la da el API con
+            // URLs firmadas de corta duración (o streaming HLS), no el navegador.
             <video
               src={leccion.urlContenido}
               controls
+              controlsList="nodownload noremoteplayback"
+              disablePictureInPicture
+              onContextMenu={(e) => e.preventDefault()}
               preload="metadata"
               className="size-full"
               title={leccion.titulo}

@@ -1,31 +1,31 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
-import { EmptyState, PageHeader, Progress, Skeleton } from '@/components/ui/misc'
+import { Bienvenida } from '@/components/bienvenida'
+import { EmptyState, Progress, Skeleton } from '@/components/ui/misc'
 import { EstadoBadge } from '@/components/estado-badge'
-import { useUsuario } from '@/features/auth/sesion'
 import { misMatriculasQuery } from '@/features/matriculas/api'
+import { AlertaClaseEnVivo } from '@/features/sesiones/components/alerta-clase'
 import { ProximasClases } from '@/features/sesiones/components/proximas-clases'
 
 export const Route = createFileRoute('/estudiante/')({ component: MisCursos })
 
 function MisCursos() {
-  const usuario = useUsuario()
   const { data: matriculas, isPending } = useQuery(misMatriculasQuery)
   const activas = matriculas?.filter((m) => m.estado === 'ACTIVA') ?? []
   const otras = matriculas?.filter((m) => m.estado !== 'ACTIVA') ?? []
 
   return (
     <>
-      <PageHeader
-        title={`Hola, ${usuario?.nombres ?? ''}`}
-        description="Continúa donde te quedaste."
-        actions={
+      <Bienvenida
+        rol="ESTUDIANTE"
+        acciones={
           <Button variant="outline" asChild>
             <Link to="/">Ver catálogo</Link>
           </Button>
         }
       />
+      <AlertaClaseEnVivo />
       <div className="grid gap-8 xl:grid-cols-[1fr_340px]">
         <section>
           <h2 className="mb-3 text-lg font-bold">En curso</h2>

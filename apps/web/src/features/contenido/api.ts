@@ -1,4 +1,10 @@
-import type { LeccionFormInput, Material, Modulo, ModuloFormInput } from '@escuela/shared'
+import type {
+  LeccionFormInput,
+  Material,
+  MaterialFormInput,
+  Modulo,
+  ModuloFormInput,
+} from '@escuela/shared'
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { http } from '@/lib/api-client'
 
@@ -47,6 +53,20 @@ export function useEditorContenido(idCurso: number) {
       mutationFn: ({ idModulo, ids }: { idModulo: number; ids: number[] }) =>
         http.patch<Modulo[]>(`/modulos/${idModulo}/lecciones/orden`, { ids }),
       ...opciones,
+    }),
+    editarLeccion: useMutation({
+      mutationFn: ({ idLeccion, ...d }: LeccionFormInput & { idLeccion: number }) =>
+        http.patch<Modulo[]>(`/lecciones/${idLeccion}`, d),
+      ...opciones,
+    }),
+    agregarMaterial: useMutation({
+      mutationFn: ({ idLeccion, ...d }: MaterialFormInput & { idLeccion: number }) =>
+        http.post<Material>(`/lecciones/${idLeccion}/materiales`, d),
+      onSuccess: () => qc.invalidateQueries({ queryKey: materialesQuery(idCurso).queryKey }),
+    }),
+    eliminarMaterial: useMutation({
+      mutationFn: (idMaterial: number) => http.delete(`/materiales/${idMaterial}`),
+      onSuccess: () => qc.invalidateQueries({ queryKey: materialesQuery(idCurso).queryKey }),
     }),
     eliminarLeccion: useMutation({
       mutationFn: (idLeccion: number) => http.delete<Modulo[]>(`/lecciones/${idLeccion}`),

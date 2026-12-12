@@ -46,6 +46,14 @@ El frontend (`apps/web`) ya consume estas rutas. Mientras el API no exista, usa 
 | `GET /mis-certificados`, `GET /certificados`, `POST /certificados/:id/anular`                                      | Estudiante / Admin                   |
 | `GET /certificados/validar/:codigo`                                                                                | Público                              |
 | `GET /cursos/:id/anuncios`, `POST /cursos/:id/anuncios`                                                            | Matriculados / docente o admin       |
+| `GET /admin/tipos-documento`, `PATCH /tipos-documento/:id` (habilitar o inhabilitar)                               | Admin                                |
+| `GET /consultas/:tipo/:numero` (DNI → RENIEC, RUC10/RUC20 → SUNAT; en el API real, con un proveedor y caché)       | Autenticado o registro               |
+| `GET /programas`, `GET /admin/programas`, `POST /programas`, `PATCH /programas/:id`, `DELETE /programas/:id`       | Público / Admin                      |
+| `GET /estudiantes`, `POST /cursos/:id/matriculas` (`{ idsEstudiantes }`, resultado por estudiante)                 | Admin                                |
+| `POST /verificaciones` (envía un código de 6 dígitos al correo del admin, vence en 10 min)                         | Admin                                |
+| `PATCH /lecciones/:id`, `POST /lecciones/:id/materiales`, `DELETE /materiales/:id`, `PATCH /preguntas/:id`         | Docente del curso                    |
 | `GET /admin/resumen`                                                                                               | Admin                                |
+
+`PATCH /matriculas/:id/estado` exige `codigo` cuando un admin pasa una matrícula a SUSPENDIDA o RETIRADA. `GET /cursos` acepta `modalidad` y `programa`. Los certificados se generan hoy en el navegador (`apps/web/src/features/certificados/pdf.ts`); el API debe generarlos igual en un job y devolver `urlPdf`.
 
 Errores: siempre `{ codigo, mensaje }` (ver `packages/shared/src/errores.ts`).

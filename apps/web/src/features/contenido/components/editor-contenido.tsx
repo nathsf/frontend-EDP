@@ -1,10 +1,13 @@
 import {
+  type Leccion,
   type LeccionFormInput,
+  type MaterialFormInput,
   type Modulo,
   type ModuloFormInput,
   TIPOS_LECCION,
   etiqueta,
   leccionFormSchema,
+  materialFormSchema,
   moduloFormSchema,
 } from '@escuela/shared'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -13,6 +16,7 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   GripVerticalIcon,
+  LinkIcon,
   PencilIcon,
   PlusIcon,
   Trash2Icon,
@@ -32,7 +36,7 @@ import { Input, NativeSelect, Textarea } from '@/components/ui/input'
 import { EmptyState, Field, Skeleton } from '@/components/ui/misc'
 import { mensajeDeError } from '@/lib/api-client'
 import { cn } from '@/lib/utils'
-import { modulosQuery, useEditorContenido } from '../api'
+import { materialesQuery, modulosQuery, useEditorContenido } from '../api'
 
 function mover<T>(lista: T[], desde: number, hasta: number): T[] {
   const copia = [...lista]
@@ -46,7 +50,9 @@ export function EditorContenido({ idCurso }: { idCurso: number }) {
   const { data: modulos, isPending } = useQuery(modulosQuery(idCurso))
   const ed = useEditorContenido(idCurso)
   const [dialogModulo, setDialogModulo] = useState<{ modulo?: Modulo } | null>(null)
-  const [dialogLeccion, setDialogLeccion] = useState<Modulo | null>(null)
+  const [dialogLeccion, setDialogLeccion] = useState<{ modulo: Modulo; leccion?: Leccion } | null>(
+    null,
+  )
   const [arrastrando, setArrastrando] = useState<{
     tipo: 'modulo' | 'leccion'
     idModulo: number
@@ -213,6 +219,15 @@ export function EditorContenido({ idCurso }: { idCurso: number }) {
                         size="icon"
                         variant="ghost"
                         className="size-7"
+                        aria-label="Editar lección"
+                        onClick={() => setDialogLeccion({ modulo: m, leccion: l })}
+                      >
+                        <PencilIcon />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="size-7"
                         aria-label="Eliminar lección"
                         onClick={() => ed.eliminarLeccion.mutate(l.idLeccion, { onError })}
                       >
@@ -226,7 +241,7 @@ export function EditorContenido({ idCurso }: { idCurso: number }) {
                     variant="link"
                     size="sm"
                     className="h-auto px-0"
-                    onClick={() => setDialogLeccion(m)}
+                    onClick={() => setDialogLeccion({ modulo: m })}
                   >
                     <PlusIcon /> Agregar lección
                   </Button>
@@ -251,12 +266,16 @@ export function EditorContenido({ idCurso }: { idCurso: number }) {
       )}
       {dialogLeccion && (
         <DialogLeccion
-          modulo={dialogLeccion}
+          idCurso={idCurso}
+          modulo={dialogLeccion.modulo}
+          leccion={dialogLeccion.leccion}
           onClose={() => setDialogLeccion(null)}
           onSubmit={async (d) => {
-            await ed.crearLeccion.mutateAsync({ idModulo: dialogLeccion.idModulo, ...d })
+            const { leccion, modulo } = dialogLeccion
+            if (leccion) await ed.editarLeccion.mutateAsync({ idLeccion: leccion.idLeccion, ...d })
+            else await ed.crearLeccion.mutateAsync({ idModulo: modulo.idModulo, ...d })
             setDialogLeccion(null)
-            toast.success('Lección agregada')
+            toast.success(leccion ? 'Lección actualizada' : 'Lección agregada')
           }}
         />
       )}
@@ -311,25 +330,37 @@ function DialogModulo({
 }
 
 function DialogLeccion({
+  idCurso,
   modulo,
+  leccion,
   onClose,
   onSubmit,
 }: {
+  idCurso: number
   modulo: Modulo
+  leccion?: Leccion
   onClose: () => void
   onSubmit: (d: LeccionFormInput) => Promise<void>
 }) {
   const form = useForm<LeccionFormInput>({
     resolver: zodResolver(leccionFormSchema),
-    defaultValues: { titulo: '', tipo: 'VIDEO', contenido: '', urlContenido: '' },
+    defaultValues: leccion
+      ? {
+          titulo: leccion.titulo,
+          tipo: leccion.tipo,
+          contenido: leccion.contenido ?? '',
+          urlContenido: leccion.urlContenido ?? '',
+          duracionMinutos: leccion.duracionMinutos ?? undefined,
+        }
+      : { titulo: '', tipo: 'VIDEO', contenido: '', urlContenido: '' },
   })
   const tipo = form.watch('tipo')
   const { errors } = form.formState
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Nueva lección</DialogTitle>
+          <DialogTitle>{leccion ? 'Editar lección' : 'Nueva lección'}</DialogTitle>
           <p className="text-sm text-muted-foreground">En el módulo «{modulo.titulo}»</p>
         </DialogHeader>
         <form
@@ -381,7 +412,9 @@ function DialogLeccion({
               hint={
                 tipo === 'DOCUMENTO'
                   ? 'Cuando exista el API, aquí se subirá el archivo a S3/R2 con URL firmada.'
-                  : undefined
+                  : tipo === 'VIDEO'
+                    ? 'El estudiante lo ve en línea, sin opción de descarga.'
+                    : undefined
               }
             >
               <Input
@@ -397,11 +430,103 @@ function DialogLeccion({
               Cancelar
             </Button>
             <Button type="submit" variant="solid" disabled={form.formState.isSubmitting}>
-              Agregar
+              {leccion ? 'Guardar cambios' : 'Agregar'}
             </Button>
           </DialogFooter>
         </form>
+        {leccion ? (
+          <MaterialesLeccion idCurso={idCurso} idLeccion={leccion.idLeccion} />
+        ) : (
+          <p className="border-t border-white/10 pt-4 text-xs text-white/45">
+            Después de crearla podrás agregarle materiales descargables y enlaces.
+          </p>
+        )}
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** Materiales descargables y enlaces de una lección (los estudiantes sí pueden descargarlos). */
+function MaterialesLeccion({ idCurso, idLeccion }: { idCurso: number; idLeccion: number }) {
+  const { data } = useQuery(materialesQuery(idCurso))
+  const ed = useEditorContenido(idCurso)
+  const materiales = data?.filter((m) => m.idLeccion === idLeccion) ?? []
+  const form = useForm<MaterialFormInput>({
+    resolver: zodResolver(materialFormSchema),
+    defaultValues: { titulo: '', url: '', tipoArchivo: '' },
+  })
+  const { errors } = form.formState
+  return (
+    <section className="border-t border-white/10 pt-4">
+      <h3 className="text-sm font-bold">Materiales y enlaces</h3>
+      <ul className="mt-3 space-y-1.5">
+        {materiales.length === 0 && (
+          <li className="text-sm text-white/45">Esta lección no tiene materiales.</li>
+        )}
+        {materiales.map((m) => (
+          <li
+            key={m.idMaterial}
+            className="flex items-center gap-2 rounded-md border border-white/10 px-3 py-1.5 text-sm"
+          >
+            <LinkIcon className="size-4 shrink-0 text-primary" strokeWidth={1.25} />
+            <a
+              href={m.url}
+              target="_blank"
+              rel="noreferrer"
+              className="min-w-0 flex-1 truncate hover:text-primary"
+            >
+              {m.titulo}
+            </a>
+            {m.tipoArchivo && (
+              <span className="text-xs text-white/45 uppercase">{m.tipoArchivo}</span>
+            )}
+            <Button
+              size="icon"
+              variant="ghost"
+              className="size-7"
+              aria-label={`Quitar ${m.titulo}`}
+              onClick={() =>
+                ed.eliminarMaterial.mutate(m.idMaterial, {
+                  onError: (e) => toast.error(mensajeDeError(e)),
+                })
+              }
+            >
+              <Trash2Icon />
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
+        noValidate
+        onSubmit={(e) => {
+          e.stopPropagation()
+          form.handleSubmit((d) =>
+            ed.agregarMaterial.mutate(
+              { idLeccion, ...d },
+              {
+                onSuccess: () => {
+                  toast.success('Material agregado')
+                  form.reset()
+                },
+                onError: (err) => toast.error(mensajeDeError(err)),
+              },
+            ),
+          )(e)
+        }}
+      >
+        <Field label="Título" htmlFor="mat-titulo" error={errors.titulo?.message}>
+          <Input id="mat-titulo" placeholder="Planos en PDF" {...form.register('titulo')} />
+        </Field>
+        <Field label="Enlace o archivo (URL)" htmlFor="mat-url" error={errors.url?.message}>
+          <Input id="mat-url" type="url" placeholder="https://" {...form.register('url')} />
+        </Field>
+        <div className="flex items-end">
+          <Button type="submit" variant="outline" disabled={ed.agregarMaterial.isPending}>
+            <PlusIcon /> Agregar
+          </Button>
+        </div>
+      </form>
+    </section>
   )
 }

@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { EstadoBadge } from '@/components/estado-badge'
-import { PageHeader, Progress, Skeleton, StatCard } from '@/components/ui/misc'
+import { AwardIcon, BookOpenIcon, ClipboardListIcon, GraduationCapIcon } from 'lucide-react'
+import { Bienvenida } from '@/components/bienvenida'
+import { Progress, Skeleton, StatCard } from '@/components/ui/misc'
 import {
   Table,
   TableBody,
@@ -21,16 +23,27 @@ function Panel() {
   const tasa = finalizadas ? Math.round((100 * data.aprobados) / finalizadas) : 0
   return (
     <>
-      <PageHeader title="Panel" description="Resumen de la escuela." />
+      <Bienvenida rol="ADMIN" />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Estudiantes" value={data.estudiantes} hint={`${data.docentes} docentes`} />
         <StatCard
+          icon={GraduationCapIcon}
+          label="Estudiantes"
+          value={data.estudiantes}
+          hint={`${data.docentes} docentes`}
+        />
+        <StatCard
+          icon={BookOpenIcon}
           label="Cursos abiertos"
           value={data.cursosPublicados}
           hint={`${data.cursosBorrador} en borrador`}
         />
-        <StatCard label="Matrículas activas" value={data.matriculasActivas} />
         <StatCard
+          icon={ClipboardListIcon}
+          label="Matrículas activas"
+          value={data.matriculasActivas}
+        />
+        <StatCard
+          icon={AwardIcon}
           label="Certificados emitidos"
           value={data.certificadosEmitidos}
           hint={`${tasa}% de aprobación`}
