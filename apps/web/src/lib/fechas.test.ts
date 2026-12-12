@@ -13,3 +13,12 @@ describe('fechas en hora de Lima', () => {
     expect(formatoDuracion(3725)).toBe('1:02:05')
   })
 })
+
+describe('calendario', () => {
+  it('usa el día de Lima, no el de UTC', async () => {
+    const { diaLima, sumarDias } = await import('./fechas')
+    expect(diaLima('2026-12-12T03:30:00Z')).toBe('2026-12-11')
+    expect(sumarDias('2026-12-31', 1)).toBe('2027-01-01')
+    expect(sumarDias('2026-03-01', -1)).toBe('2026-02-28')
+  })
+})

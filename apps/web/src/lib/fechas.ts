@@ -57,3 +57,15 @@ export function formatoDuracion(segundos: number): string {
   const mmss = `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`
   return h > 0 ? `${h}:${mmss}` : mmss
 }
+
+/** Día en Lima (AAAA-MM-DD) de un instante ISO; sirve de clave en el calendario. */
+export function diaLima(iso: string | Date): string {
+  const t = typeof iso === 'string' ? new Date(iso).getTime() : iso.getTime()
+  return new Date(t + OFFSET_LIMA_MIN * 60_000).toISOString().slice(0, 10)
+}
+
+/** Suma días a una clave AAAA-MM-DD (aritmética en UTC, sin efectos de zona horaria). */
+export function sumarDias(dia: string, n: number): string {
+  const [y, m, d] = dia.split('-').map(Number)
+  return new Date(Date.UTC(y!, m! - 1, d! + n)).toISOString().slice(0, 10)
+}

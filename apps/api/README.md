@@ -52,6 +52,7 @@ El frontend (`apps/web`) ya consume estas rutas. Mientras el API no exista, usa 
 | `GET /estudiantes`, `POST /cursos/:id/matriculas` (`{ idsEstudiantes }`, resultado por estudiante)                 | Admin                                |
 | `POST /verificaciones` (envía un código de 6 dígitos al correo del admin, vence en 10 min)                         | Admin                                |
 | `PATCH /lecciones/:id`, `POST /lecciones/:id/materiales`, `DELETE /materiales/:id`, `PATCH /preguntas/:id`         | Docente del curso                    |
+| `GET /mi-agenda?desde=AAAA-MM-DD&hasta=AAAA-MM-DD` (clases y evaluaciones para el calendario)                      | Estudiante / Docente                 |
 | `GET /admin/resumen`                                                                                               | Admin                                |
 
 `PATCH /matriculas/:id/estado` exige `codigo` cuando un admin pasa una matrícula a SUSPENDIDA o RETIRADA. `GET /cursos` acepta `modalidad` y `programa`. Los certificados se generan hoy en el navegador (`apps/web/src/features/certificados/pdf.ts`); el API debe generarlos igual en un job y devolver `urlPdf`.

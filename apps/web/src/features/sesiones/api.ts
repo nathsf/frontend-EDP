@@ -1,5 +1,6 @@
 import type {
   Asistencia,
+  EventoAgenda,
   EstadoSesion,
   GrabacionFormInput,
   Sesion,
@@ -17,6 +18,13 @@ export const misSesionesQuery = queryOptions({
   queryKey: ['sesiones', 'mias'],
   queryFn: () => http.get<(Sesion & { curso: string })[]>('/mis-sesiones'),
 })
+/** Clases y evaluaciones del usuario entre dos días (AAAA-MM-DD, hora de Lima). */
+export const agendaQuery = (desde: string, hasta: string) =>
+  queryOptions({
+    queryKey: ['agenda', desde, hasta],
+    queryFn: () => http.get<EventoAgenda[]>(`/mi-agenda?desde=${desde}&hasta=${hasta}`),
+    refetchInterval: 60_000,
+  })
 export const asistenciasQuery = (idSesion: number) =>
   queryOptions({
     queryKey: ['asistencias', idSesion],

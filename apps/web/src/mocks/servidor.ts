@@ -10,6 +10,7 @@ import {
   type CodigoError,
   type Curso,
   type Evaluacion,
+  type EventoAgenda,
   type Intento,
   type Matricula,
   type Modulo,
@@ -26,7 +27,7 @@ import { ApiError } from '@/lib/api-error'
 import { type Db, type IntentoDb, crearDbInicial } from './datos'
 import { consultarReniec, consultarSunat } from './padrones'
 
-const CLAVE_STORAGE = 'escuela-digital-mock-db-v2'
+const CLAVE_STORAGE = 'escuela-digital-mock-db-v3'
 
 class ErrorMock extends Error {
   constructor(
@@ -1435,6 +1436,93 @@ ruta('GET', '/por-calificar', ['DOCENTE'], (ctx): RespuestaPorCalificar[] => {
     }
   }
   return salida
+})
+/**
+ * Agenda del mes para el calendario: clases y evaluaciones de los cursos del usuario
+ * (matrículas activas del estudiante o cursos asignados al docente) que se cruzan con [desde, hasta].
+ */
+ruta('GET', '/mi-agenda', ['ESTUDIANTE', 'DOCENTE'], (ctx): EventoAgenda[] => {
+  const usr = yo(ctx)
+  const desde = ctx.query.get('desde') ?? '0000'
+  const hasta = ctx.query.get('hasta') ?? '9999'
+  const doc = usr.roles.includes('DOCENTE') ? docenteDe(usr.idUsuario) : undefined
+  const est = !doc ? estudianteDe(usr.idUsuario) : undefined
+  const matriculas = est
+    ? db.matriculas.filter((m) => m.idEstudiante === est.idEstudiante && m.estado === 'ACTIVA')
+    : []
+  const cursos = doc
+    ? db.cursos
+        .filter((c) => c.docentes.some((d) => d.idDocente === doc.idDocente))
+        .map((c) => c.idCurso)
+    : matriculas.map((m) => m.idCurso)
+  const cruza = (ini: string, fin: string) => ini.slice(0, 10) <= hasta && fin.slice(0, 10) >= desde
+  const ahora = ahoraIso()
+  const eventos: EventoAgenda[] = []
+
+  for (const s of db.sesiones) {
+    if (
+      !cursos.includes(s.idCurso) ||
+      s.estado === 'CANCELADA' ||
+      !cruza(s.fechaInicio, s.fechaFin)
+    )
+      continue
+    const c = cursoPorId(s.idCurso)
+    eventos.push({
+      tipo: 'CLASE',
+      id: s.idSesion,
+      idCurso: c.idCurso,
+      codigoCurso: c.codigo,
+      curso: c.nombre,
+      titulo: s.titulo,
+      inicio: s.fechaInicio,
+      fin: s.fechaFin,
+      estado: s.estado,
+      enlace: s.enlace,
+      urlGrabacion: !doc && !s.grabacionVisible ? null : s.urlGrabacion,
+    })
+  }
+  for (const e of db.evaluaciones) {
+    if (!cursos.includes(e.idCurso) || !cruza(e.fechaInicio, e.fechaFin)) continue
+    if (!doc && e.estado === 'BORRADOR') continue
+    const c = cursoPorId(e.idCurso)
+    const m = matriculas.find((x) => x.idCurso === e.idCurso)
+    const usados = m
+      ? db.intentos.filter(
+          (i) =>
+            i.idEvaluacion === e.idEvaluacion &&
+            i.idMatricula === m.idMatricula &&
+            i.estado !== 'ANULADO',
+        )
+      : []
+    const enCurso = usados.some((i) => i.estado === 'EN_CURSO')
+    eventos.push({
+      tipo: 'EVALUACION',
+      id: e.idEvaluacion,
+      idCurso: c.idCurso,
+      codigoCurso: c.codigo,
+      curso: c.nombre,
+      titulo: e.titulo,
+      inicio: e.fechaInicio,
+      fin: e.fechaFin,
+      tipoEvaluacion: e.tipo,
+      estado: e.estado,
+      duracionMinutos: e.duracionMinutos,
+      intentosPermitidos: e.intentosPermitidos,
+      intentosUsados: m ? usados.length : null,
+      disponible:
+        !!m &&
+        e.estado === 'PUBLICADA' &&
+        ahora >= e.fechaInicio &&
+        ahora <= e.fechaFin &&
+        (enCurso || usados.length < e.intentosPermitidos),
+      porCalificar: doc
+        ? db.intentos
+            .filter((i) => i.idEvaluacion === e.idEvaluacion && i.estado === 'ENTREGADO')
+            .reduce((n, i) => n + i.respuestas.filter((r) => r.puntaje === null).length, 0)
+        : null,
+    })
+  }
+  return eventos.sort((a, b) => a.inicio.localeCompare(b.inicio))
 })
 ruta('PATCH', '/respuestas/:id/calificacion', ['DOCENTE'], (ctx) => {
   const idR = num(ctx.params.id)
