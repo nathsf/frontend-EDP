@@ -17,7 +17,9 @@ import {
   useGuardarCurso,
   useGuardarPrerrequisitos,
 } from '@/features/cursos/api'
+import { PanelAnuncios } from '@/features/anuncios/components/panel-anuncios'
 import { FormCurso } from '@/features/cursos/components/form-curso'
+import { MatricularEstudiantes } from '@/features/cursos/components/selector-estudiantes'
 import { mensajeDeError } from '@/lib/api-client'
 
 export const Route = createFileRoute('/admin/cursos/$idCurso')({
@@ -109,8 +111,17 @@ function CursoAdmin() {
         <div className="space-y-6">
           <Docentes idCurso={idCurso} asignados={curso.docentes} />
           <Prerrequisitos idCurso={idCurso} actuales={curso.prerrequisitos.map((p) => p.idCurso)} />
+          <MatricularEstudiantes
+            idCurso={idCurso}
+            bloqueado={curso.estado === 'FINALIZADO' || curso.estado === 'CANCELADO'}
+          />
         </div>
       </div>
+
+      <section className="mt-10">
+        <h2 className="mb-4 text-xl font-bold">Anuncios del curso</h2>
+        <PanelAnuncios idCurso={idCurso} />
+      </section>
     </div>
   )
 }

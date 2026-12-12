@@ -7,7 +7,9 @@ import {
   etiqueta,
 } from '@escuela/shared'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useQuery } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
+import { programasAdminQuery } from '../api'
 import { Button } from '@/components/ui/button'
 import { Input, NativeSelect, Textarea } from '@/components/ui/input'
 import { Field } from '@/components/ui/misc'
@@ -17,7 +19,10 @@ export function FormCurso({
   onSubmit,
   textoBoton = 'Guardar',
   onCancel,
+  children,
 }: {
+  /** Contenido extra antes de los botones (por ejemplo, estudiantes a matricular). */
+  children?: React.ReactNode
   curso?: Curso
   onSubmit: (d: CursoFormInput) => Promise<unknown>
   textoBoton?: string
@@ -37,12 +42,14 @@ export function FormCurso({
           notaAprobatoria: curso.notaAprobatoria,
           fechaInicio: curso.fechaInicio,
           fechaFin: curso.fechaFin,
+          idPrograma: curso.programa?.idPrograma ?? null,
         }
       : {
           codigo: '',
           nombre: '',
           nivel: 'BASICO',
-          modalidad: 'VIRTUAL',
+          modalidad: 'SINCRONO',
+          idPrograma: null,
           duracionHoras: 24,
           capacidadMaxima: 30,
           notaAprobatoria: 11,
@@ -51,6 +58,7 @@ export function FormCurso({
         },
   })
   const { errors, isSubmitting } = form.formState
+  const { data: programas } = useQuery(programasAdminQuery)
   const num = { valueAsNumber: true }
   return (
     <form className="grid gap-4" noValidate onSubmit={form.handleSubmit(onSubmit)}>
@@ -66,6 +74,32 @@ export function FormCurso({
           <Input id="nombre" {...form.register('nombre')} />
         </Field>
       </div>
+      <Field
+        label="Programa (módulo padre)"
+        htmlFor="programa"
+        hint="Agrupa cursos hermanos, por ejemplo BIM 1 y BIM 2 en Especialización BIM."
+      >
+        {/* Se espera a tener los programas para que el valor guardado quede seleccionado. */}
+        {programas ? (
+          <NativeSelect
+            id="programa"
+            {...form.register('idPrograma', {
+              setValueAs: (v) => (v === '' || v == null ? null : Number(v)),
+            })}
+          >
+            <option value="">Sin programa</option>
+            {programas.map((p) => (
+              <option key={p.idPrograma} value={p.idPrograma}>
+                {p.nombre}
+              </option>
+            ))}
+          </NativeSelect>
+        ) : (
+          <NativeSelect id="programa" disabled>
+            <option>Cargando…</option>
+          </NativeSelect>
+        )}
+      </Field>
       <Field label="Descripción" htmlFor="descripcion">
         <Textarea id="descripcion" rows={3} {...form.register('descripcion')} />
       </Field>
@@ -113,6 +147,7 @@ export function FormCurso({
           <Input id="fin" type="date" {...form.register('fechaFin')} />
         </Field>
       </div>
+      {children}
       <div className="flex justify-end gap-2 pt-1">
         {onCancel && (
           <Button type="button" variant="ghost" onClick={onCancel}>

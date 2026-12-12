@@ -36,6 +36,8 @@ Cuentas de prueba (contraseña `Escuela2026`):
 | Docente responsable           | `docente@escueladigital.pe`    |
 | Administrador                 | `admin@escueladigital.pe`      |
 
+Documentos simulados para probar la consulta a RENIEC y SUNAT al registrar o crear usuarios: DNI `46789012`, `45678901`, `47890123`; RUC10 `10712345671`, `10723456784`; RUC20 `20601234565`, `20487654320` (y `20512345671`, dado de baja). Para suspender o retirar una matrícula, el código que “llega al correo” del admin aparece en un aviso.
+
 Para usar el API real cuando exista, crea `apps/web/.env.local` con `VITE_API_MOCK=false`; Vite redirige `/api` a `http://localhost:3000`.
 
 ## Comandos
@@ -50,12 +52,16 @@ Para usar el API real cuando exista, crea `apps/web/.env.local` con `VITE_API_MO
 
 ## Pantallas
 
-| Rol        | Rutas                                                                                                                                                                                                                                                 |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Público    | `/` catálogo · `/cursos/:codigo` detalle y matrícula · `/validar-certificado` · `/login` · `/registro` · `/recuperar`                                                                                                                                 |
-| Estudiante | `/estudiante` mis cursos · `/estudiante/cursos/:id` aula (contenido, clases y grabaciones, evaluaciones, anuncios) · `/estudiante/evaluaciones/:id` rendir con temporizador · notas · certificados · perfil y documento                               |
-| Docente    | `/docente` mis cursos · `/docente/cursos/:id` editor de contenido (arrastrar para reordenar), sesiones y asistencia, grabaciones, evaluaciones, notas finales y cierre, anuncios · `/docente/evaluaciones/:id` constructor · `/docente/por-calificar` |
-| Admin      | `/admin` panel y ocupación · usuarios y docentes · cursos (crear, docentes, prerrequisitos, publicar) · matrículas (suspender, reactivar) · certificados (emitir, anular) · tipos de documento                                                        |
+| Rol        | Rutas                                                                                                                                                                                                                                                                                                             |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Público    | `/` catálogo por programas con filtro síncrono/asíncrono/ambos · `/cursos/:codigo` detalle y matrícula · `/validar-certificado` · `/login` · `/registro` · `/recuperar`                                                                                                                                           |
+| Estudiante | `/estudiante` mis cursos · `/estudiante/cursos/:id` aula (contenido, clases y grabaciones, evaluaciones, anuncios) · `/estudiante/evaluaciones/:id` rendir con temporizador · notas · certificados (PDF) · perfil y documento                                                                                     |
+| Docente    | `/docente` mis cursos · `/docente/cursos/:id` editor de contenido (arrastrar para reordenar, editar lecciones y materiales), sesiones y asistencia, grabaciones, evaluaciones, notas finales y cierre, anuncios · `/docente/evaluaciones/:id` constructor · `/docente/por-calificar`                              |
+| Admin      | `/admin` panel y ocupación · usuarios y docentes (RENIEC/SUNAT) · programas · cursos (crear, docentes, prerrequisitos, matricular estudiantes, anuncios, publicar) · matrículas (suspender o retirar con código al correo, reactivar) · certificados (PDF, anular) · tipos de documento (habilitar o inhabilitar) |
+
+Todas las clases son virtuales. La modalidad del curso indica si son síncronas (en vivo), asíncronas (grabadas) o ambas.
+
+Cambios que el backend debe reflejar en la base (migraciones pendientes): tabla `programas` y columna `cursos.id_programa`; `tipos_documento.activo` y los tipos RUC10 y RUC20; `usuarios.razon_social` y `usuarios.foto_url`; `anuncios.imagen_url`; tabla `codigos_verificacion` (usuario, código, acción, vence, usado).
 
 Las áreas privadas usan rutas con prefijo (`/estudiante`, `/docente`, `/admin`) en lugar de layouts sin ruta, para que un mismo camino como `/cursos/:id` no choque entre roles. Cada layout exige su rol en `beforeLoad`.
 

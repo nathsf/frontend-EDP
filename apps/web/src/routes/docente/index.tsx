@@ -1,10 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { EstadoBadge } from '@/components/estado-badge'
-import { EmptyState, PageHeader, Skeleton, StatCard } from '@/components/ui/misc'
+import { BookOpenIcon, InboxIcon, UsersIcon } from 'lucide-react'
+import { Bienvenida } from '@/components/bienvenida'
+import { EmptyState, Skeleton, StatCard } from '@/components/ui/misc'
 import { useUsuario } from '@/features/auth/sesion'
 import { misCursosDocenteQuery } from '@/features/cursos/api'
 import { porCalificarQuery } from '@/features/evaluaciones/api'
+import { AlertaClaseEnVivo } from '@/features/sesiones/components/alerta-clase'
 import { ProximasClases } from '@/features/sesiones/components/proximas-clases'
 import { formatoFecha } from '@/lib/fechas'
 
@@ -18,15 +21,14 @@ function InicioDocente() {
 
   return (
     <>
-      <PageHeader
-        title={`Hola, ${usuario?.nombres ?? ''}`}
-        description="Tus cursos y lo que tienes pendiente."
-      />
+      <Bienvenida rol="DOCENTE" />
+      <AlertaClaseEnVivo />
       <div className="mb-8 grid gap-4 sm:grid-cols-3">
-        <StatCard label="Cursos asignados" value={cursos?.length ?? '—'} />
+        <StatCard label="Cursos asignados" value={cursos?.length ?? '—'} icon={BookOpenIcon} />
         <StatCard
           label="Estudiantes activos"
           value={activos.reduce((s, c) => s + c.matriculasActivas, 0)}
+          icon={UsersIcon}
         />
         <Link
           to="/docente/por-calificar"
@@ -36,6 +38,7 @@ function InicioDocente() {
             label="Respuestas por calificar"
             value={pendientes?.length ?? '—'}
             hint="Preguntas abiertas y tareas"
+            icon={InboxIcon}
           />
         </Link>
       </div>

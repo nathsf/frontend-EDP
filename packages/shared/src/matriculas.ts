@@ -31,6 +31,16 @@ export const finalizarMatriculaSchema = z.object({
 })
 export type FinalizarMatriculaInput = z.infer<typeof finalizarMatriculaSchema>
 
+/** Suspender o retirar exige el código que se envió al correo del admin. */
+export const cambioEstadoMatriculaSchema = z.object({
+  estado: z.enum(ESTADOS_MATRICULA),
+  codigo: z
+    .string()
+    .regex(/^\d{6}$/, 'El código tiene 6 dígitos')
+    .optional(),
+})
+export type CambioEstadoMatriculaInput = z.infer<typeof cambioEstadoMatriculaSchema>
+
 // ---- Sesiones en vivo ----
 
 export const sesionSchema = z.object({

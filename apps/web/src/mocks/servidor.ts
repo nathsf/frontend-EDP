@@ -18,12 +18,15 @@ import {
   type Sesion,
   type Usuario,
   TRANSICIONES_MATRICULA,
+  esDniValido,
+  esRucValido,
   validarPuntajes,
 } from '@escuela/shared'
 import { ApiError } from '@/lib/api-error'
 import { type Db, type IntentoDb, crearDbInicial } from './datos'
+import { consultarReniec, consultarSunat } from './padrones'
 
-const CLAVE_STORAGE = 'escuela-digital-mock-db-v1'
+const CLAVE_STORAGE = 'escuela-digital-mock-db-v2'
 
 class ErrorMock extends Error {
   constructor(
@@ -93,8 +96,10 @@ function cursoPorId(idCurso: number) {
   return c
 }
 function aCurso(c: Db['cursos'][number]): Curso {
+  const prog = c.idPrograma ? db.programas.find((p) => p.idPrograma === c.idPrograma) : undefined
   return {
     ...c,
+    programa: prog ? { idPrograma: prog.idPrograma, nombre: prog.nombre } : null,
     matriculasActivas: db.matriculas.filter((m) => m.idCurso === c.idCurso && m.estado === 'ACTIVA')
       .length,
     prerrequisitos: c.prerrequisitos.map((id) => {
@@ -108,6 +113,7 @@ function aCurso(c: Db['cursos'][number]): Curso {
         idUsuario: doc.idUsuario,
         nombreCompleto: nombreUsuario(doc.idUsuario),
         especialidad: doc.especialidad,
+        fotoUrl: db.usuarios.find((x) => x.idUsuario === doc.idUsuario)?.fotoUrl ?? null,
         esResponsable: d.esResponsable,
       }
     }),
@@ -179,7 +185,7 @@ function aCertificado(c: Db['certificados'][number]): Certificado {
     ...c,
     curso: curso.nombre,
     notaFinal: m.notaFinal ?? 0,
-    urlPdf: c.estado === 'EMITIDO' ? '#' : null,
+    urlPdf: null, // El API real devolverá la URL del PDF en S3/R2; en el simulado se genera en el navegador.
   }
 }
 function aAnuncio(a: Db['anuncios'][number]): Anuncio {
@@ -371,6 +377,8 @@ ruta('POST', '/auth/registro', undefined, ({ body }) => {
     telefono: body.telefono || null,
     idTipoDocumento: body.idTipoDocumento ?? null,
     numeroDocumento: body.numeroDocumento || null,
+    razonSocial: body.razonSocial || null,
+    fotoUrl: null,
     estado: 'ACTIVO',
     roles: ['ESTUDIANTE'],
     ultimoAcceso: ahoraIso(),
@@ -391,6 +399,7 @@ ruta('PATCH', '/auth/perfil', 'auth', (ctx) => {
     telefono: b.telefono || null,
     idTipoDocumento: b.idTipoDocumento ?? null,
     numeroDocumento: b.numeroDocumento || null,
+    razonSocial: b.razonSocial || null,
   })
   return usuarioPublico(usr.idUsuario)
 })
@@ -402,6 +411,24 @@ function validarDocumentoUnico(
 ) {
   if (!idTipo || !numero) return
   const tipo = db.tiposDocumento.find((t) => t.idTipoDocumento === idTipo)
+  if (!tipo) throw new ErrorMock(422, 'REFERENCIA_INVALIDA', 'Tipo de documento no válido')
+  const previo = excepto ? db.usuarios.find((x) => x.idUsuario === excepto) : undefined
+  if (!tipo.activo && previo?.idTipoDocumento !== idTipo) {
+    throw new ErrorMock(422, 'VALIDACION', `El tipo de documento ${tipo.codigo} no está habilitado`)
+  }
+  if (tipo.codigo === 'DNI' && !esDniValido(numero)) {
+    throw new ErrorMock(422, 'VALIDACION', 'El DNI tiene 8 dígitos')
+  }
+  if (tipo.codigo.startsWith('RUC')) {
+    if (!esRucValido(numero)) throw new ErrorMock(422, 'VALIDACION', 'El RUC no es válido')
+    if (!numero.startsWith(tipo.codigo.slice(3))) {
+      throw new ErrorMock(
+        422,
+        'VALIDACION',
+        `Un ${tipo.codigo} empieza con ${tipo.codigo.slice(3)}`,
+      )
+    }
+  }
   if (tipo && numero.length > tipo.longitudMaxima) {
     throw new ErrorMock(
       422,
@@ -419,14 +446,103 @@ function validarDocumentoUnico(
   }
 }
 
-ruta('GET', '/tipos-documento', undefined, () => db.tiposDocumento)
+ruta('GET', '/tipos-documento', undefined, () => db.tiposDocumento.filter((t) => t.activo))
+ruta('GET', '/admin/tipos-documento', ['ADMIN'], () =>
+  db.tiposDocumento.map((t) => ({
+    ...t,
+    usuarios: db.usuarios.filter((x) => x.idTipoDocumento === t.idTipoDocumento).length,
+  })),
+)
+ruta('PATCH', '/tipos-documento/:id', ['ADMIN'], ({ params, body }) => {
+  const t = db.tiposDocumento.find((x) => x.idTipoDocumento === num(params.id))
+  if (!t) throw new ErrorMock(404, 'NO_ENCONTRADO', 'Tipo de documento no encontrado')
+  t.activo = !!body.activo
+  return t
+})
+
+/**
+ * Consulta de identidad: RENIEC para DNI y SUNAT para RUC.
+ * En producción la hace el API con un proveedor autorizado (nunca el navegador).
+ */
+ruta('GET', '/consultas/:tipo/:numero', undefined, ({ params }) => {
+  const tipo = String(params.tipo).toUpperCase()
+  const numero = String(params.numero)
+  if (tipo === 'DNI') {
+    if (!esDniValido(numero)) throw new ErrorMock(422, 'VALIDACION', 'El DNI tiene 8 dígitos')
+    const r = consultarReniec(numero)
+    if (!r) throw new ErrorMock(404, 'NO_ENCONTRADO', 'RENIEC no encontró ese DNI')
+    return r
+  }
+  if (tipo === 'RUC10' || tipo === 'RUC20') {
+    if (!esRucValido(numero))
+      throw new ErrorMock(422, 'VALIDACION', 'El RUC no es válido (revisa el dígito verificador)')
+    if (!numero.startsWith(tipo.slice(3)))
+      throw new ErrorMock(422, 'VALIDACION', `Un ${tipo} empieza con ${tipo.slice(3)}`)
+    const r = consultarSunat(numero)
+    if (!r) throw new ErrorMock(404, 'NO_ENCONTRADO', 'SUNAT no encontró ese RUC')
+    return r
+  }
+  throw new ErrorMock(422, 'VALIDACION', 'Solo se consultan DNI (RENIEC) y RUC (SUNAT)')
+})
+
+// ---- programas (módulos padre) ----
+function aPrograma(p: Db['programas'][number], soloPublicados: boolean) {
+  return {
+    ...p,
+    cursos: db.cursos
+      .filter(
+        (c) =>
+          c.idPrograma === p.idPrograma &&
+          (!soloPublicados || c.estado === 'PUBLICADO' || c.estado === 'EN_CURSO'),
+      )
+      .map((c) => ({ idCurso: c.idCurso, codigo: c.codigo, nombre: c.nombre })),
+  }
+}
+ruta('GET', '/programas', undefined, () =>
+  [...db.programas].sort((a, b) => a.orden - b.orden).map((p) => aPrograma(p, true)),
+)
+ruta('GET', '/admin/programas', ['ADMIN'], () =>
+  [...db.programas].sort((a, b) => a.orden - b.orden).map((p) => aPrograma(p, false)),
+)
+ruta('POST', '/programas', ['ADMIN'], ({ body }) => {
+  if (db.programas.some((p) => p.nombre.toLowerCase() === String(body.nombre).toLowerCase())) {
+    throw new ErrorMock(409, 'DUPLICADO', 'Ya existe un programa con ese nombre')
+  }
+  const p = {
+    idPrograma: nuevoId(),
+    nombre: body.nombre,
+    descripcion: body.descripcion || null,
+    orden: db.programas.length + 1,
+  }
+  db.programas.push(p)
+  return aPrograma(p, false)
+})
+ruta('PATCH', '/programas/:id', ['ADMIN'], ({ params, body }) => {
+  const p = db.programas.find((x) => x.idPrograma === num(params.id))
+  if (!p) throw new ErrorMock(404, 'NO_ENCONTRADO', 'Programa no encontrado')
+  p.nombre = body.nombre
+  p.descripcion = body.descripcion || null
+  return aPrograma(p, false)
+})
+ruta('DELETE', '/programas/:id', ['ADMIN'], ({ params }) => {
+  const id = num(params.id)
+  if (db.cursos.some((c) => c.idPrograma === id)) {
+    throw new ErrorMock(409, 'REGLA_NEGOCIO', 'Primero mueve los cursos de este programa a otro')
+  }
+  db.programas = db.programas.filter((p) => p.idPrograma !== id)
+  return { ok: true }
+})
 
 // ---- catálogo público ----
 ruta('GET', '/cursos', undefined, ({ query }) => {
   const q = (query.get('buscar') ?? '').toLowerCase()
   const nivel = query.get('nivel')
+  const modalidad = query.get('modalidad')
+  const programa = query.get('programa')
   return db.cursos
     .filter((c) => c.estado === 'PUBLICADO' || c.estado === 'EN_CURSO')
+    .filter((c) => !modalidad || c.modalidad === modalidad)
+    .filter((c) => !programa || c.idPrograma === Number(programa))
     .filter((c) => !q || c.nombre.toLowerCase().includes(q) || c.codigo.toLowerCase().includes(q))
     .filter((c) => !nivel || c.nivel === nivel)
     .map(aCurso)
@@ -455,6 +571,7 @@ ruta('POST', '/cursos', ['ADMIN'], ({ body }) => {
     prerrequisitos: [],
     docentes: [],
     descripcion: body.descripcion || null,
+    idPrograma: body.idPrograma ?? null,
   }
   db.cursos.push(c)
   return aCurso(c)
@@ -550,6 +667,8 @@ ruta('POST', '/usuarios', ['ADMIN'], ({ body }) => {
     telefono: null,
     idTipoDocumento: body.idTipoDocumento ?? null,
     numeroDocumento: body.numeroDocumento || null,
+    razonSocial: body.razonSocial || null,
+    fotoUrl: body.fotoUrl || null,
     estado: 'ACTIVO',
     roles: [body.rol],
     ultimoAcceso: null,
@@ -568,12 +687,104 @@ ruta('PATCH', '/usuarios/:id/estado', ['ADMIN'], (ctx) => {
   usr.estado = ctx.body.estado
   return usuarioPublico(usr.idUsuario)
 })
+ruta('GET', '/estudiantes', ['ADMIN'], ({ query }) => {
+  const q = (query.get('buscar') ?? '').toLowerCase()
+  return db.estudiantes
+    .map((e) => ({ e, u: db.usuarios.find((x) => x.idUsuario === e.idUsuario)! }))
+    .filter(({ u }) => u.estado === 'ACTIVO')
+    .filter(
+      ({ u }) =>
+        !q ||
+        `${u.nombres} ${u.apellidos} ${u.correo} ${u.numeroDocumento ?? ''}`
+          .toLowerCase()
+          .includes(q),
+    )
+    .map(({ e, u }) => ({
+      idEstudiante: e.idEstudiante,
+      nombreCompleto: `${u.nombres} ${u.apellidos}`,
+      correo: u.correo,
+      numeroDocumento: u.numeroDocumento,
+    }))
+})
+
+/** El admin matricula estudiantes existentes. Las reglas de la base (cupo, prerrequisitos) siguen valiendo. */
+ruta('POST', '/cursos/:id/matriculas', ['ADMIN'], ({ params, body }) => {
+  const idCurso = num(params.id)
+  const c = cursoPorId(idCurso)
+  if (c.estado === 'FINALIZADO' || c.estado === 'CANCELADO') {
+    throw new ErrorMock(409, 'REGLA_NEGOCIO', 'El curso ya terminó o fue cancelado')
+  }
+  return (body.idsEstudiantes as number[]).map((idEstudiante) => {
+    const estudiante = nombreEstudiante(idEstudiante)
+    try {
+      const previa = db.matriculas.find(
+        (m) => m.idEstudiante === idEstudiante && m.idCurso === idCurso,
+      )
+      if (previa?.estado === 'ACTIVA' || previa?.estado === 'FINALIZADA') {
+        throw new ErrorMock(409, 'DUPLICADO', 'Ya está matriculado en este curso')
+      }
+      validarPrerrequisitos(idEstudiante, idCurso)
+      validarCupo(idCurso)
+      if (previa) previa.estado = 'ACTIVA'
+      else
+        db.matriculas.push({
+          idMatricula: nuevoId(),
+          idCurso,
+          idEstudiante,
+          fechaMatricula: ahoraIso(),
+          estado: 'ACTIVA',
+          notaFinal: null,
+          resultado: 'PENDIENTE',
+          fechaFinalizacion: null,
+        })
+      return { idEstudiante, estudiante, ok: true, mensaje: 'Matriculado' }
+    } catch (e) {
+      return {
+        idEstudiante,
+        estudiante,
+        ok: false,
+        mensaje: e instanceof Error ? e.message : 'Error',
+      }
+    }
+  })
+})
+
+// ---- códigos de verificación por correo (acciones sensibles del admin) ----
+function enmascararCorreo(correo: string) {
+  const [u = '', d = ''] = correo.split('@')
+  return `${u.slice(0, 2)}${'•'.repeat(Math.max(1, u.length - 2))}@${d}`
+}
+ruta('POST', '/verificaciones', ['ADMIN'], (ctx) => {
+  const usr = db.usuarios.find((x) => x.idUsuario === yo(ctx).idUsuario)!
+  const codigo = String(Math.floor(100000 + Math.random() * 900000))
+  db.codigosVerificacion = db.codigosVerificacion.filter((c) => c.idUsuario !== usr.idUsuario)
+  db.codigosVerificacion.push({
+    idUsuario: usr.idUsuario,
+    codigo,
+    accion: String(ctx.body.accion ?? ''),
+    expira: new Date(Date.now() + 10 * 60_000).toISOString(),
+    usado: false,
+  })
+  // El API real lo encola en BullMQ y lo envía por correo; aquí se devuelve para poder probarlo.
+  return { enviadoA: enmascararCorreo(usr.correo), expiraEnMinutos: 10, codigoSimulado: codigo }
+})
+function consumirCodigo(idUsuario: number, codigo: string | undefined) {
+  const c = db.codigosVerificacion.find((x) => x.idUsuario === idUsuario && !x.usado)
+  if (!codigo || !c || c.codigo !== codigo) {
+    throw new ErrorMock(422, 'VALIDACION', 'El código de verificación no es correcto')
+  }
+  if (c.expira < ahoraIso())
+    throw new ErrorMock(422, 'VALIDACION', 'El código venció. Pide uno nuevo.')
+  c.usado = true
+}
+
 ruta('GET', '/docentes', ['ADMIN'], () =>
   db.docentes.map((d) => ({
     idDocente: d.idDocente,
     idUsuario: d.idUsuario,
     nombreCompleto: nombreUsuario(d.idUsuario),
     especialidad: d.especialidad,
+    fotoUrl: db.usuarios.find((x) => x.idUsuario === d.idUsuario)?.fotoUrl ?? null,
   })),
 )
 ruta('GET', '/admin/resumen', ['ADMIN'], () => ({
@@ -655,6 +866,10 @@ ruta('PATCH', '/matriculas/:id/estado', ['ADMIN', 'ESTUDIANTE'], (ctx) => {
   }
   if (!TRANSICIONES_MATRICULA[m.estado].includes(nuevo) || nuevo === 'FINALIZADA') {
     throw new ErrorMock(409, 'REGLA_NEGOCIO', `No se puede pasar de ${m.estado} a ${nuevo}`)
+  }
+  // Suspender o retirar a un alumno exige el código enviado al correo del admin.
+  if (usr.roles.includes('ADMIN') && (nuevo === 'SUSPENDIDA' || nuevo === 'RETIRADA')) {
+    consumirCodigo(usr.idUsuario, ctx.body.codigo)
   }
   if (nuevo === 'ACTIVA') validarCupo(m.idCurso) // reactivar vuelve a validar cupo
   m.estado = nuevo
@@ -773,6 +988,43 @@ ruta('POST', '/modulos/:id/lecciones', ['DOCENTE'], (ctx) => {
     orden,
   })
   return aModulos(m.idCurso)
+})
+ruta('PATCH', '/lecciones/:id', ['DOCENTE'], (ctx) => {
+  const l = db.lecciones.find((x) => x.idLeccion === num(ctx.params.id))
+  if (!l) throw new ErrorMock(404, 'NO_ENCONTRADO', 'Lección no encontrada')
+  exigirDocenteDelCurso(yo(ctx).idUsuario, l.idCurso)
+  const b = ctx.body
+  Object.assign(l, {
+    titulo: b.titulo,
+    tipo: b.tipo,
+    contenido: b.contenido || null,
+    urlContenido: b.urlContenido || null,
+    duracionMinutos: b.duracionMinutos ?? null,
+  })
+  return aModulos(l.idCurso)
+})
+ruta('POST', '/lecciones/:id/materiales', ['DOCENTE'], (ctx) => {
+  const l = db.lecciones.find((x) => x.idLeccion === num(ctx.params.id))
+  if (!l) throw new ErrorMock(404, 'NO_ENCONTRADO', 'Lección no encontrada')
+  exigirDocenteDelCurso(yo(ctx).idUsuario, l.idCurso)
+  const mt = {
+    idMaterial: nuevoId(),
+    idCurso: l.idCurso,
+    idLeccion: l.idLeccion,
+    idSesion: null,
+    titulo: ctx.body.titulo,
+    url: ctx.body.url,
+    tipoArchivo: ctx.body.tipoArchivo || null,
+  }
+  db.materiales.push(mt)
+  return mt
+})
+ruta('DELETE', '/materiales/:id', ['DOCENTE'], (ctx) => {
+  const mt = db.materiales.find((x) => x.idMaterial === num(ctx.params.id))
+  if (!mt) throw new ErrorMock(404, 'NO_ENCONTRADO', 'Material no encontrado')
+  exigirDocenteDelCurso(yo(ctx).idUsuario, mt.idCurso)
+  db.materiales = db.materiales.filter((x) => x !== mt)
+  return { ok: true }
 })
 ruta('DELETE', '/lecciones/:id', ['DOCENTE'], (ctx) => {
   const l = db.lecciones.find((x) => x.idLeccion === num(ctx.params.id))
@@ -998,6 +1250,29 @@ ruta('POST', '/evaluaciones/:id/preguntas', ['DOCENTE'], (ctx) => {
             orden: i + 1,
           })),
   })
+  return aEvaluacion(e, false)
+})
+ruta('PATCH', '/preguntas/:id', ['DOCENTE'], (ctx) => {
+  const idP = num(ctx.params.id)
+  const e = db.evaluaciones.find((x) => x.preguntas.some((p) => p.idPregunta === idP))
+  if (!e) throw new ErrorMock(404, 'NO_ENCONTRADO', 'Pregunta no encontrada')
+  exigirDocenteDelCurso(yo(ctx).idUsuario, e.idCurso)
+  if (e.estado !== 'BORRADOR')
+    throw new ErrorMock(409, 'REGLA_NEGOCIO', 'Solo se editan evaluaciones en borrador')
+  const p = e.preguntas.find((x) => x.idPregunta === idP)!
+  const b = ctx.body
+  p.enunciado = b.enunciado
+  p.tipo = b.tipo
+  p.puntaje = b.puntaje
+  p.alternativas =
+    b.tipo === 'ABIERTA'
+      ? []
+      : (b.alternativas as { texto: string; esCorrecta: boolean }[]).map((a, i) => ({
+          idAlternativa: nuevoId(),
+          texto: a.texto,
+          esCorrecta: a.esCorrecta,
+          orden: i + 1,
+        }))
   return aEvaluacion(e, false)
 })
 ruta('DELETE', '/preguntas/:id', ['DOCENTE'], (ctx) => {
@@ -1244,6 +1519,7 @@ ruta('POST', '/cursos/:id/anuncios', ['DOCENTE', 'ADMIN'], (ctx) => {
     contenido: ctx.body.contenido,
     fechaPublicacion: ahoraIso(),
     fechaExpiracion: ctx.body.fechaExpiracion || null,
+    imagenUrl: ctx.body.imagenUrl || null,
   }
   db.anuncios.push(a)
   return aAnuncio(a)

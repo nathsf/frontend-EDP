@@ -6,6 +6,7 @@ export const docenteResumenSchema = z.object({
   idUsuario: z.number().int(),
   nombreCompleto: z.string(),
   especialidad: z.string().nullable(),
+  fotoUrl: z.string().nullable(),
 })
 export type DocenteResumen = z.infer<typeof docenteResumenSchema>
 
@@ -23,6 +24,7 @@ export const cursoSchema = z.object({
   fechaFin: z.string(),
   estado: z.enum(ESTADOS_CURSO),
   imagenUrl: z.string().nullable(),
+  programa: z.object({ idPrograma: z.number().int(), nombre: z.string() }).nullable(),
   matriculasActivas: z.number().int(),
   prerrequisitos: z.array(
     z.object({ idCurso: z.number().int(), codigo: z.string(), nombre: z.string() }),
@@ -48,6 +50,7 @@ export const cursoFormSchema = z
     notaAprobatoria: z.number().min(0).max(20),
     fechaInicio: z.string().min(1, 'Requerido'),
     fechaFin: z.string().min(1, 'Requerido'),
+    idPrograma: z.number().int().nullable().optional(),
   })
   .refine((v) => v.fechaFin >= v.fechaInicio, {
     path: ['fechaFin'],
@@ -63,6 +66,23 @@ export const asignarDocentesSchema = z
     message: 'Debe haber exactamente un docente responsable',
   })
 export type AsignarDocentesInput = z.infer<typeof asignarDocentesSchema>
+
+// ---- Programas (módulos padre que agrupan cursos, p. ej. BIM 1 y BIM 2) ----
+
+export const programaSchema = z.object({
+  idPrograma: z.number().int(),
+  nombre: z.string(),
+  descripcion: z.string().nullable(),
+  orden: z.number().int(),
+  cursos: z.array(z.object({ idCurso: z.number().int(), codigo: z.string(), nombre: z.string() })),
+})
+export type Programa = z.infer<typeof programaSchema>
+
+export const programaFormSchema = z.object({
+  nombre: z.string().trim().min(3, 'Mínimo 3 caracteres').max(150),
+  descripcion: z.string().trim().max(1000).optional(),
+})
+export type ProgramaFormInput = z.infer<typeof programaFormSchema>
 
 // ---- Contenido ----
 
@@ -123,12 +143,20 @@ export const leccionFormSchema = z
   })
 export type LeccionFormInput = z.infer<typeof leccionFormSchema>
 
+export const materialFormSchema = z.object({
+  titulo: z.string().trim().min(2, 'Ingresa un título').max(150),
+  url: z.url('URL no válida'),
+  tipoArchivo: z.string().trim().max(10).optional(),
+})
+export type MaterialFormInput = z.infer<typeof materialFormSchema>
+
 export const anuncioSchema = z.object({
   idAnuncio: z.number().int(),
   idCurso: z.number().int(),
   titulo: z.string(),
   contenido: z.string(),
   autor: z.string(),
+  imagenUrl: z.string().nullable(),
   fechaPublicacion: z.string(),
   fechaExpiracion: z.string().nullable(),
 })
@@ -138,5 +166,7 @@ export const anuncioFormSchema = z.object({
   titulo: z.string().trim().min(3).max(150),
   contenido: z.string().trim().min(3).max(5000),
   fechaExpiracion: z.string().optional(),
+  /** URL de la imagen subida (S3/R2). En el API simulado, una data URL reducida. */
+  imagenUrl: z.string().optional(),
 })
 export type AnuncioFormInput = z.infer<typeof anuncioFormSchema>

@@ -1,12 +1,12 @@
 import { type RegistroInput, registroSchema } from '@escuela/shared'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useQuery } from '@tanstack/react-query'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useForm } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
-import { Input, NativeSelect } from '@/components/ui/input'
+import { Input } from '@/components/ui/input'
 import { Alert, Field } from '@/components/ui/misc'
-import { tiposDocumentoQuery, useRegistro } from '@/features/auth/api'
+import { useRegistro } from '@/features/auth/api'
+import { CampoDocumento, ID_DNI } from '@/features/auth/components/campo-documento'
 import { MarcoAuth } from '@/features/auth/components/marco-auth'
 import { mensajeDeError } from '@/lib/api-client'
 import { soloInvitados } from '@/lib/guards'
@@ -19,7 +19,6 @@ export const Route = createFileRoute('/registro')({
 function Registro() {
   const navigate = useNavigate()
   const registro = useRegistro()
-  const { data: tipos } = useQuery(tiposDocumentoQuery)
   const form = useForm<RegistroInput>({
     resolver: zodResolver(registroSchema),
     defaultValues: {
@@ -28,13 +27,12 @@ function Registro() {
       correo: '',
       password: '',
       confirmarPassword: '',
-      idTipoDocumento: null,
+      idTipoDocumento: ID_DNI,
+      razonSocial: '',
       numeroDocumento: '',
     },
   })
   const { errors } = form.formState
-  const idTipo = form.watch('idTipoDocumento')
-  const tipo = tipos?.find((t) => t.idTipoDocumento === idTipo)
 
   const onSubmit = form.handleSubmit(async (datos) => {
     await registro.mutateAsync(datos)
@@ -66,40 +64,7 @@ function Registro() {
         <Field label="Correo" htmlFor="correo" error={errors.correo?.message}>
           <Input id="correo" type="email" autoComplete="email" {...form.register('correo')} />
         </Field>
-        <div className="grid gap-4 sm:grid-cols-[140px_1fr]">
-          <Field label="Documento" htmlFor="tipo" error={errors.idTipoDocumento?.message}>
-            <NativeSelect
-              id="tipo"
-              {...form.register('idTipoDocumento', {
-                setValueAs: (v) => (v === '' || v == null ? null : Number(v)),
-              })}
-            >
-              <option value="">Ninguno</option>
-              {tipos?.map((t) => (
-                <option key={t.idTipoDocumento} value={t.idTipoDocumento}>
-                  {t.codigo}
-                </option>
-              ))}
-            </NativeSelect>
-          </Field>
-          <Field
-            label="Número"
-            htmlFor="numero"
-            error={errors.numeroDocumento?.message}
-            hint={
-              tipo
-                ? `Hasta ${tipo.longitudMaxima} caracteres`
-                : 'Lo necesitas para recibir tu certificado'
-            }
-          >
-            <Input
-              id="numero"
-              inputMode="numeric"
-              maxLength={tipo?.longitudMaxima ?? 20}
-              {...form.register('numeroDocumento')}
-            />
-          </Field>
-        </div>
+        <CampoDocumento form={form} />
         <Field
           label="Contraseña"
           htmlFor="password"

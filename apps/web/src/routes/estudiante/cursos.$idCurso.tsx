@@ -21,6 +21,7 @@ import { cursoQuery } from '@/features/cursos/api'
 import { evaluacionesCursoQuery } from '@/features/evaluaciones/api'
 import { misMatriculasQuery, progresoQuery, useMarcarLeccion } from '@/features/matriculas/api'
 import { misAsistenciasQuery, sesionesCursoQuery } from '@/features/sesiones/api'
+import { AlertaClaseEnVivo } from '@/features/sesiones/components/alerta-clase'
 import { mensajeDeError } from '@/lib/api-client'
 import { formatoFecha, formatoFechaHora, formatoHora } from '@/lib/fechas'
 import { cn } from '@/lib/utils'
@@ -96,6 +97,7 @@ function Aula() {
         </Alert>
       )}
 
+      <AlertaClaseEnVivo idCurso={idCurso} />
       <Tabs
         value={tab}
         onValueChange={(v) =>

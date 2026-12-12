@@ -6,6 +6,8 @@ export const tipoDocumentoSchema = z.object({
   codigo: z.string(), // DNI, CE, PAS, PTP
   nombre: z.string(),
   longitudMaxima: z.number().int(),
+  /** El admin puede inhabilitar un tipo: deja de ofrecerse en formularios. */
+  activo: z.boolean(),
 })
 export type TipoDocumento = z.infer<typeof tipoDocumentoSchema>
 
@@ -17,6 +19,9 @@ export const usuarioSchema = z.object({
   telefono: z.string().nullable(),
   idTipoDocumento: z.number().int().nullable(),
   numeroDocumento: z.string().nullable(),
+  /** Solo para cuentas registradas con RUC (validado en SUNAT). */
+  razonSocial: z.string().nullable(),
+  fotoUrl: z.string().nullable(),
   estado: z.enum(ESTADOS_USUARIO),
   roles: z.array(z.enum(ROLES)),
   ultimoAcceso: z.string().nullable(),
@@ -64,6 +69,7 @@ export const registroSchema = z
     telefono: z.string().trim().max(20).optional(),
     idTipoDocumento: z.number().int().nullable().optional(),
     numeroDocumento: z.string().trim().max(20).nullable().optional(),
+    razonSocial: z.string().trim().max(200).optional(),
     password,
     confirmarPassword: z.string(),
   })
@@ -89,6 +95,7 @@ export const perfilSchema = z
     telefono: z.string().trim().max(20).nullable().optional(),
     idTipoDocumento: z.number().int().nullable().optional(),
     numeroDocumento: z.string().trim().max(20).nullable().optional(),
+    razonSocial: z.string().trim().max(200).nullable().optional(),
   })
   .superRefine(documentoRefinement)
 export type PerfilInput = z.infer<typeof perfilSchema>
@@ -101,7 +108,9 @@ export const crearUsuarioSchema = z
     rol: z.enum(ROLES),
     idTipoDocumento: z.number().int().nullable().optional(),
     numeroDocumento: z.string().trim().max(20).nullable().optional(),
+    razonSocial: z.string().trim().max(200).optional(),
     especialidad: z.string().trim().max(150).optional(),
+    fotoUrl: z.union([z.url('URL no válida'), z.literal('')]).optional(),
     password,
   })
   .superRefine(documentoRefinement)
@@ -112,3 +121,15 @@ export const sesionAuthSchema = z.object({
   usuario: usuarioSchema,
 })
 export type SesionAuth = z.infer<typeof sesionAuthSchema>
+
+/** Respuesta de la consulta de identidad (RENIEC para DNI, SUNAT para RUC). */
+export const consultaDocumentoSchema = z.object({
+  fuente: z.enum(['RENIEC', 'SUNAT']),
+  numero: z.string(),
+  nombres: z.string().nullable(),
+  apellidos: z.string().nullable(),
+  razonSocial: z.string().nullable(),
+  estado: z.string().nullable(), // SUNAT: ACTIVO, BAJA DE OFICIO…
+  condicion: z.string().nullable(), // SUNAT: HABIDO, NO HABIDO
+})
+export type ConsultaDocumento = z.infer<typeof consultaDocumentoSchema>

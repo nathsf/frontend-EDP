@@ -1,7 +1,8 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { BadgeCheckIcon, ShieldXIcon } from 'lucide-react'
 import { useState } from 'react'
+import { toast } from 'sonner'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -18,6 +19,8 @@ function ValidarCertificado() {
   const { codigo } = Route.useSearch()
   const [valor, setValor] = useState(codigo ?? '')
   const navigate = useNavigate({ from: Route.fullPath })
+  const qc = useQueryClient()
+  const [consultando, setConsultando] = useState(false)
   const { data, error, isFetching } = useQuery(validarCertificadoQuery(codigo ?? ''))
   const valido = data?.estado === 'EMITIDO'
 
@@ -30,9 +33,29 @@ function ValidarCertificado() {
         </p>
         <form
           className="mx-auto mt-8 flex max-w-lg flex-col gap-3 sm:flex-row"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault()
-            navigate({ search: { codigo: valor.trim() || undefined } })
+            const c = valor.trim()
+            if (!c) return
+            setConsultando(true)
+            try {
+              // Se consulta siempre de nuevo, aunque sea el mismo código, y se avisa el resultado.
+              const r = await qc.fetchQuery({ ...validarCertificadoQuery(c), staleTime: 0 })
+              if (r.estado === 'EMITIDO')
+                toast.success('Certificado validado', {
+                  description: `${r.nombreEstudiante} · ${r.curso}`,
+                })
+              else toast.error('El certificado existe, pero fue anulado')
+            } catch (err) {
+              toast.error(
+                err instanceof ApiError && err.status === 404
+                  ? 'No encontramos un certificado con ese código'
+                  : 'No se pudo validar. Inténtalo de nuevo.',
+              )
+            } finally {
+              setConsultando(false)
+              navigate({ search: { codigo: c } })
+            }
           }}
         >
           <Input
@@ -42,8 +65,8 @@ function ValidarCertificado() {
             aria-label="Código del certificado"
             className="h-11 font-mono tracking-wider"
           />
-          <Button type="submit" className="h-11 sm:w-36" disabled={isFetching}>
-            {isFetching ? 'Validando…' : 'Validar'}
+          <Button type="submit" className="h-11 sm:w-36" disabled={isFetching || consultando}>
+            {isFetching || consultando ? 'Validando…' : 'Validar'}
           </Button>
         </form>
 

@@ -1,6 +1,7 @@
 import { ESTADOS_MATRICULA, etiqueta } from '@escuela/shared'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { EstadoBadge } from '@/components/estado-badge'
@@ -17,6 +18,10 @@ import {
 } from '@/components/ui/table'
 import { cursosAdminQuery } from '@/features/cursos/api'
 import { matriculasAdminQuery, useCambiarEstadoMatricula } from '@/features/matriculas/api'
+import {
+  type AccionMatricula,
+  DialogCodigoMatricula,
+} from '@/features/matriculas/components/dialog-codigo'
 import { mensajeDeError } from '@/lib/api-client'
 import { formatoFecha } from '@/lib/fechas'
 
@@ -34,12 +39,12 @@ function Matriculas() {
   const { data: cursos } = useQuery(cursosAdminQuery)
   const { data, isPending } = useQuery(matriculasAdminQuery(filtros))
   const cambiar = useCambiarEstadoMatricula()
-  const accion = (idMatricula: number, estado: 'SUSPENDIDA' | 'ACTIVA') =>
+  const [verificar, setVerificar] = useState<AccionMatricula | null>(null)
+  const reactivar = (idMatricula: number) =>
     cambiar.mutate(
-      { idMatricula, estado },
+      { idMatricula, estado: 'ACTIVA' },
       {
-        onSuccess: () =>
-          toast.success(estado === 'ACTIVA' ? 'Matrícula reactivada' : 'Matrícula suspendida'),
+        onSuccess: () => toast.success('Matrícula reactivada'),
         onError: (e) => toast.error(mensajeDeError(e)),
       },
     )
@@ -48,7 +53,7 @@ function Matriculas() {
     <>
       <PageHeader
         title="Matrículas"
-        description="Suspende o reactiva matrículas. Al reactivar se vuelve a validar el cupo."
+        description="Suspender o retirar pide un código enviado a tu correo. Al reactivar se vuelve a validar el cupo."
       />
       <div className="mb-4 flex flex-col gap-3 sm:flex-row">
         <NativeSelect
@@ -129,16 +134,28 @@ function Matriculas() {
                 </TableCell>
                 <TableCell className="text-right">
                   {m.estado === 'ACTIVA' && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => accion(m.idMatricula, 'SUSPENDIDA')}
-                    >
-                      Suspender
-                    </Button>
+                    <div className="flex justify-end gap-2">
+                      {(['SUSPENDIDA', 'RETIRADA'] as const).map((estado) => (
+                        <Button
+                          key={estado}
+                          size="sm"
+                          variant={estado === 'RETIRADA' ? 'destructive' : 'outline'}
+                          onClick={() =>
+                            setVerificar({
+                              idMatricula: m.idMatricula,
+                              estado,
+                              estudiante: m.estudiante,
+                              curso: m.curso.nombre,
+                            })
+                          }
+                        >
+                          {estado === 'SUSPENDIDA' ? 'Suspender' : 'Retirar'}
+                        </Button>
+                      ))}
+                    </div>
                   )}
                   {(m.estado === 'SUSPENDIDA' || m.estado === 'RETIRADA') && (
-                    <Button size="sm" onClick={() => accion(m.idMatricula, 'ACTIVA')}>
+                    <Button size="sm" onClick={() => reactivar(m.idMatricula)}>
                       Reactivar
                     </Button>
                   )}
@@ -148,6 +165,7 @@ function Matriculas() {
           </TableBody>
         </Table>
       )}
+      {verificar && <DialogCodigoMatricula accion={verificar} onClose={() => setVerificar(null)} />}
     </>
   )
 }

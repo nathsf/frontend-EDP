@@ -119,16 +119,21 @@ export function StatCard({
   label,
   value,
   hint,
+  icon: Icon,
 }: {
   label: string
   value: React.ReactNode
   hint?: string
+  icon?: React.ComponentType<{ className?: string; strokeWidth?: number }>
 }) {
   return (
-    <div className="rounded-xl border bg-card p-4">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-1 font-display text-2xl font-bold tabular-nums">{value}</p>
-      {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
+    <div className="flex items-start justify-between gap-3 rounded-xl border bg-card p-4">
+      <div>
+        <p className="text-sm text-muted-foreground">{label}</p>
+        <p className="mt-1 font-display text-2xl font-bold tabular-nums">{value}</p>
+        {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
+      </div>
+      {Icon && <Icon className="size-7 shrink-0 text-primary" strokeWidth={1.1} />}
     </div>
   )
 }

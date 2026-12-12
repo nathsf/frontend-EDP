@@ -64,6 +64,11 @@ export function useConstructorEvaluaciones(idCurso: number) {
         http.post<Evaluacion>(`/evaluaciones/${idEvaluacion}/preguntas`, d),
       onSuccess: actualizar,
     }),
+    editarPregunta: useMutation({
+      mutationFn: ({ idPregunta, ...d }: PreguntaFormInput & { idPregunta: number }) =>
+        http.patch<Evaluacion>(`/preguntas/${idPregunta}`, d),
+      onSuccess: actualizar,
+    }),
     eliminarPregunta: useMutation({
       mutationFn: (idPregunta: number) => http.delete<Evaluacion>(`/preguntas/${idPregunta}`),
       onSuccess: actualizar,

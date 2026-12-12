@@ -114,3 +114,18 @@
     @apply inline-flex items-center rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-black;
   }
 }
+
+@layer components {
+  /* Versión discreta del circuito para tarjetas dentro del aula. */
+  .fondo-circuito-suave {
+    background-image:
+      url('/circuito.svg'), radial-gradient(rgb(46 197 199 / 0.1) 1px, transparent 1.2px);
+    background-size:
+      140% auto,
+      22px 22px;
+    background-position:
+      right bottom,
+      0 0;
+    background-repeat: no-repeat, repeat;
+  }
+}

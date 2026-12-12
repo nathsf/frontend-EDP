@@ -39,8 +39,15 @@ export function useMatricularse() {
 export function useCambiarEstadoMatricula() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ idMatricula, estado }: { idMatricula: number; estado: EstadoMatricula }) =>
-      http.patch<Matricula>(`/matriculas/${idMatricula}/estado`, { estado }),
+    mutationFn: ({
+      idMatricula,
+      estado,
+      codigo,
+    }: {
+      idMatricula: number
+      estado: EstadoMatricula
+      codigo?: string
+    }) => http.patch<Matricula>(`/matriculas/${idMatricula}/estado`, { estado, codigo }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['matriculas'] }),
   })
 }
@@ -73,5 +80,17 @@ export function useMarcarLeccion(idMatricula: number) {
     },
     onError: (_e, _v, ctx) => qc.setQueryData(progresoQuery(idMatricula).queryKey, ctx?.previo),
     onSettled: () => qc.invalidateQueries({ queryKey: ['matriculas', 'mias'] }),
+  })
+}
+
+export interface CodigoEnviado {
+  enviadoA: string
+  expiraEnMinutos: number
+  /** Solo lo devuelve el API simulado, para poder probar sin correo real. */
+  codigoSimulado?: string
+}
+export function useSolicitarCodigo() {
+  return useMutation({
+    mutationFn: (accion: string) => http.post<CodigoEnviado>('/verificaciones', { accion }),
   })
 }
