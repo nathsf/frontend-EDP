@@ -18,6 +18,7 @@ export async function crearAplicacion(
   })
   // Las imágenes de anuncios llegan como data URL reducida mientras no haya subida a S3/R2.
   app.useBodyParser('json', { limit: '3mb' })
+  if (entorno.CONFIAR_PROXY) app.set('trust proxy', 1)
   app.use(cookieParser())
   app.setGlobalPrefix('api/v1')
   app.enableCors({

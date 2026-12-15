@@ -33,6 +33,7 @@ import {
   foreignKey,
   index,
   int,
+  json,
   mysqlEnum,
   mysqlTable,
   primaryKey,
@@ -504,4 +505,17 @@ export const auditoria = mysqlTable(
     fecha: fechaHora('fecha').notNull().default(ahora()),
   },
   (t) => [index('ix_auditoria_entidad').on(t.entidad, t.idEntidad)],
+)
+
+/** Respuestas de RENIEC/SUNAT ya consultadas: ahorran cuota del proveedor externo. */
+export const consultasIdentidad = mysqlTable(
+  'consultas_identidad',
+  {
+    tipo: varchar('tipo', { length: 10 }).notNull(), // DNI o RUC
+    numero: varchar('numero', { length: 11 }).notNull(),
+    proveedor: varchar('proveedor', { length: 20 }).notNull(),
+    respuesta: json('respuesta').notNull(),
+    fechaConsulta: fechaHora('fecha_consulta').notNull().default(ahora()),
+  },
+  (t) => [primaryKey({ columns: [t.tipo, t.numero] })],
 )

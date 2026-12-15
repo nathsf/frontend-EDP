@@ -13,7 +13,20 @@ const esquema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
-  PROVEEDOR_IDENTIDAD: z.enum(['simulado']).default('simulado'),
+  /**
+   * Consulta de DNI/RUC. "auto": apiperu.pe si hay APIPERU_TOKEN, si no el padrón simulado.
+   * "apiperu" exige el token; "simulado" nunca sale a internet.
+   */
+  /** true si el API corre detrás de un proxy (Nginx, Railway…): así req.ip es la IP real. */
+  CONFIAR_PROXY: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  PROVEEDOR_IDENTIDAD: z.enum(['auto', 'apiperu', 'simulado']).default('auto'),
+  APIPERU_TOKEN: z.string().trim().optional(),
+  APIPERU_URL: z.url().default('https://api.apiperu.pe'),
+  /** Días que se reutiliza una consulta guardada antes de volver a pedirla. */
+  IDENTIDAD_CACHE_DIAS: z.coerce.number().int().positive().default(30),
 })
 export type Entorno = z.infer<typeof esquema>
 
@@ -34,6 +47,9 @@ export function leerEntorno(fuente: NodeJS.ProcessEnv = process.env): Entorno {
   const env = r.data
   if (env.NODE_ENV === 'production' && env.EXPONER_CODIGOS) {
     throw new Error('EXPONER_CODIGOS no puede estar activo en producción')
+  }
+  if (env.PROVEEDOR_IDENTIDAD === 'apiperu' && !env.APIPERU_TOKEN) {
+    throw new Error('PROVEEDOR_IDENTIDAD=apiperu necesita APIPERU_TOKEN')
   }
   return env
 }

@@ -9,6 +9,7 @@ pnpm --filter @escuela/api db:generate --name <cambio>   # después de editar sc
 ```
 
 - `0000_inicial.sql`: 28 tablas del modelo `escuela_digital` (usuarios y roles, cursos, programas, contenido, matrículas, sesiones y asistencia, evaluaciones e intentos, certificados, anuncios), los CHECK, los tokens de sesión y recuperación, los códigos de verificación y la auditoría.
+- `0001_consultas_identidad.sql`: caché de respuestas de RENIEC/SUNAT (apiperu.pe).
 
 Las reglas que el modelo original resolvía con triggers y `sp_registrar_intento` (cupo, prerrequisitos, resultado de la matrícula, emisión y anulación de certificados, intentos por evaluación) las aplica el API dentro de transacciones, con bloqueo de fila donde hay concurrencia (cupo e intentos). Así se prueban con las pruebas e2e y no dependen de MySQL.
 

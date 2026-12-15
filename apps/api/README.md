@@ -41,7 +41,7 @@ src/
 └── modulos/                 # auth, catalogos (tipos de documento, RENIEC/SUNAT, programas), cursos,
                              # usuarios, matriculas, contenido, sesiones, evaluaciones, agenda,
                              # anuncios, certificados
-test/api.e2e.test.ts         # 27 escenarios con los datos de ejemplo
+test/                        # e2e: api.e2e (27 escenarios) e identidad.e2e (apiperu simulado en local)
 ```
 
 ## Decisiones
@@ -52,6 +52,7 @@ test/api.e2e.test.ts         # 27 escenarios con los datos de ejemplo
 - **Errores**: siempre `{ codigo, mensaje, detalles? }`; los errores de MySQL (1062, 1452, 3819…) se traducen en el filtro global.
 - **Reglas de los triggers en el API**, dentro de transacciones: el cupo se valida con `SELECT … FOR UPDATE` sobre el curso (probado con matrículas simultáneas) y los intentos bloquean la matrícula.
 - **Evaluaciones**: el alumno nunca recibe `esCorrecta`; el servidor controla el tiempo (duración y cierre, con 1 min de gracia) y entrega solo el intento vencido.
+- **DNI y RUC (RENIEC/SUNAT)** con [apiperu.pe](https://apiperu.pe): basta poner el token en `APIPERU_TOKEN` del `.env` (nunca en el repositorio). Sin token se usa el padrón simulado. Cada respuesta se guarda en `consultas_identidad` y se reutiliza 30 días (`IDENTIDAD_CACHE_DIAS`), así un mismo documento no gasta cuota dos veces; las consultas nuevas se limitan a 15 por hora por IP porque la ruta es pública (registro). Si apiperu falla o se acaba la cuota, el API responde 503 con un mensaje para completar los datos a mano. Para probar sin gastar consultas: DNI `46789012` y RUC `20601234565` existen en el simulado (con `PROVEEDOR_IDENTIDAD=simulado`).
 - **Códigos de verificación**: 6 dígitos, guardados como hash, vencen en 10 min y se invalidan tras 5 fallos. `EXPONER_CODIGOS=true` los devuelve en la respuesta para probar sin correo (prohibido en producción).
 
 ## Pendiente (siguientes fases)
@@ -59,5 +60,5 @@ test/api.e2e.test.ts         # 27 escenarios con los datos de ejemplo
 - Envío real de correos (hoy `CorreoService` solo los registra en el log) con BullMQ + Redis.
 - PDF del certificado generado en un job y subido a S3/R2 (`urlPdf`); hoy lo genera el navegador.
 - Subida de archivos (imágenes de anuncios, materiales) a S3/R2; hoy se guardan URLs o una data URL reducida.
-- Proveedor real de RENIEC/SUNAT con token y caché (hoy `PROVEEDOR_IDENTIDAD=simulado`).
+- Acceso oficial a RENIEC/SUNAT cuando la escuela lo tenga (hoy apiperu.pe, que lo reemplaza detrás de la misma interfaz `ProveedorIdentidad`).
 - Job de estados por fecha (PUBLICADO → EN_CURSO) y límite de peticiones en login.
