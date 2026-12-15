@@ -10,6 +10,9 @@
   "scripts": {
     "dev": "pnpm --filter @escuela/web dev",
     "dev:web": "pnpm --filter @escuela/web dev",
+    "dev:api": "pnpm --filter @escuela/api dev",
+    "db:migrate": "pnpm --filter @escuela/api db:migrate",
+    "db:reset": "pnpm --filter @escuela/api db:reset",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",

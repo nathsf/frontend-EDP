@@ -7,12 +7,12 @@ Monorepo TypeScript con pnpm:
 ```
 apps/
 ├── web/        React 19 + Vite, TanStack Router y Query, Tailwind v4 + componentes estilo shadcn/ui, React Hook Form + Zod
-└── api/        NestJS 12 + Drizzle (MySQL 8) + BullMQ. Pendiente: hoy solo describe el contrato
+└── api/        NestJS 12 + Drizzle ORM (MySQL 8), JWT + cookie de refresco, pruebas e2e
 packages/
 └── shared/     Esquemas Zod, tipos y enums compartidos por web y api
 db/
-├── migrations/ 0001_inicial.sql (escuela_digital_v2_corregido.sql) y siguientes
-└── seeds/
+├── migrations/ generadas por Drizzle desde apps/api/src/database/schema.ts
+└── seeds/      (los datos de prueba los carga pnpm db:reset)
 docker-compose.yml   MySQL 8 + Redis para desarrollo
 ```
 
@@ -25,7 +25,7 @@ pnpm install
 pnpm dev            # http://localhost:5173
 ```
 
-Mientras no exista el backend, el frontend usa un **API simulado en memoria** (`apps/web/src/mocks/`) que responde las mismas rutas de `/api/v1` y aplica las reglas que hoy garantizan los triggers de MySQL: cupo, prerrequisitos, resultado APROBADO/DESAPROBADO, emisión y anulación de certificados, intentos por evaluación, etc. Los datos se guardan en `localStorage`; para empezar de cero, borra el almacenamiento del sitio.
+Por defecto el frontend usa un **API simulado en memoria** (`apps/web/src/mocks/`) que responde las mismas rutas de `/api/v1` y aplica las mismas reglas que el API real (`apps/api`): cupo, prerrequisitos, resultado APROBADO/DESAPROBADO, emisión y anulación de certificados, intentos por evaluación, etc. Los datos se guardan en `localStorage`; para empezar de cero, borra el almacenamiento del sitio.
 
 Cuentas de prueba (contraseña `Escuela2026`):
 
@@ -38,13 +38,24 @@ Cuentas de prueba (contraseña `Escuela2026`):
 
 Documentos simulados para probar la consulta a RENIEC y SUNAT al registrar o crear usuarios: DNI `46789012`, `45678901`, `47890123`; RUC10 `10712345671`, `10723456784`; RUC20 `20601234565`, `20487654320` (y `20512345671`, dado de baja). Para suspender o retirar una matrícula, el código que “llega al correo” del admin aparece en un aviso.
 
-Para usar el API real cuando exista, crea `apps/web/.env.local` con `VITE_API_MOCK=false`; Vite redirige `/api` a `http://localhost:3000`.
+### Con el API real
+
+```bash
+docker compose up -d mysql
+cp apps/api/.env.example apps/api/.env
+pnpm db:reset       # tablas + las mismas cuentas y cursos de prueba
+pnpm dev:api        # http://localhost:3000/api/v1
+```
+
+Y en otra terminal, con `apps/web/.env.local` que diga `VITE_API_MOCK=false`, `pnpm dev`. Vite redirige `/api` a `http://localhost:3000`. Detalles en [apps/api/README.md](apps/api/README.md).
 
 ## Comandos
 
 | Comando                | Qué hace                           |
 | ---------------------- | ---------------------------------- |
 | `pnpm dev`             | Levanta el frontend                |
+| `pnpm dev:api`         | Levanta el API (NestJS)            |
+| `pnpm db:reset`        | Base de desarrollo desde cero      |
 | `pnpm typecheck`       | Revisa tipos en todos los paquetes |
 | `pnpm test`            | Pruebas con Vitest                 |
 | `pnpm build`           | Compila todo                       |
@@ -82,7 +93,7 @@ Identidad visual tomada del sitio de la escuela: fondo negro con líneas de circ
 
 ## Plan por fases
 
-El frontend de cada fase ya está hecho contra el API simulado; falta el backend de cada una.
+El frontend y el backend de las fases 0 a 7 están hechos (el API cubre todas las rutas del simulado). Quedan de la fase 8 y producción: correos con BullMQ, PDF de certificados y archivos en S3/R2, proveedor real de RENIEC/SUNAT y despliegue.
 
 0. Base: monorepo, Docker, migración inicial, CI
 1. Autenticación y roles

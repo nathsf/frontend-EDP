@@ -8,6 +8,21 @@ on:
 jobs:
   verificar:
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: escuela_digital_test
+          MYSQL_USER: escuela
+          MYSQL_PASSWORD: escuela
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      # Base que las pruebas e2e del API borran y vuelven a crear en cada corrida.
+      DATABASE_URL_PRUEBAS: mysql://escuela:escuela@127.0.0.1:3306/escuela_digital_test
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

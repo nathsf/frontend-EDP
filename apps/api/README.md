@@ -1,60 +1,63 @@
 # @escuela/api
 
-API REST bajo `/api/v1` con NestJS 12, Drizzle ORM sobre MySQL 8, JWT propio (`@nestjs/jwt` + argon2), Redis + BullMQ y archivos en S3/R2.
+API REST bajo `/api/v1` con NestJS 12 y Drizzle ORM sobre MySQL 8. Implementa el mismo contrato que el API simulado del frontend (`apps/web/src/mocks/servidor.ts`), con las mismas reglas de negocio.
 
-Todavía no está implementado. La estructura acordada (sección 8 del análisis) es:
+## Arrancar en local
+
+```bash
+docker compose up -d mysql                       # o un MySQL 8 propio
+cp apps/api/.env.example apps/api/.env           # ajusta DATABASE_URL si hace falta
+pnpm db:reset                                    # tablas + datos de prueba (cuentas demo, clave Escuela2026)
+pnpm dev:api                                     # http://localhost:3000/api/v1
+```
+
+Para que el frontend use este API: `apps/web/.env.local` con `VITE_API_MOCK=false` y `pnpm dev` (Vite redirige `/api` al puerto 3000).
+
+## Comandos
+
+| Comando (en `apps/api`) | Qué hace                                                    |
+| ----------------------- | ----------------------------------------------------------- |
+| `pnpm dev`              | Compila con Vite al guardar y reinicia el servidor          |
+| `pnpm build`            | Genera `dist/main.js` (incluye `@escuela/shared`)           |
+| `pnpm start`            | Corre la versión compilada                                  |
+| `pnpm test`             | Pruebas e2e contra MySQL (necesitan `DATABASE_URL_PRUEBAS`) |
+| `pnpm db:generate`      | Nueva migración desde `src/database/schema.ts`              |
+| `pnpm db:migrate`       | Aplica migraciones pendientes                               |
+| `pnpm db:reset`         | Borra la base, migra y siembra (solo desarrollo)            |
+
+Las pruebas e2e borran la base que indiques: usa una exclusiva, por ejemplo
+`DATABASE_URL_PRUEBAS=mysql://escuela:escuela@localhost:3306/escuela_digital_test pnpm test`.
+Sin esa variable se omiten. En GitHub Actions corren con un MySQL 8.4 de servicio.
+
+## Estructura
 
 ```
 src/
-├── main.ts                # prefijo /api/v1, CORS, cookies
-├── app.module.ts
-├── config/                # variables de entorno validadas con Zod
-├── database/              # mysql2 + Drizzle, schema/, db-error.mapper.ts
-├── common/                # guards, decorators (@Roles, @UsuarioActual, @Publico), filters, interceptors
-├── modules/               # auth, usuarios, docentes, estudiantes, cursos, contenido, matriculas,
-│                          # sesiones, evaluaciones, intentos, certificados, anuncios, archivos
-└── jobs/                  # correos, certificados, cierre-intentos, estados-por-fecha
+├── main.ts, aplicacion.ts   # prefijo /api/v1, CORS con cookies, filtro de errores
+├── config/                  # variables de entorno validadas con Zod
+├── database/                # schema.ts (Drizzle), conexión, migrar.ts, semilla.ts
+├── common/                  # @Publico, @Roles, @UsuarioActual, ZodPipe, errores { codigo, mensaje }
+├── nucleo/                  # acceso a cursos, armado de respuestas, documentos, códigos, correo
+└── modulos/                 # auth, catalogos (tipos de documento, RENIEC/SUNAT, programas), cursos,
+                             # usuarios, matriculas, contenido, sesiones, evaluaciones, agenda,
+                             # anuncios, certificados
+test/api.e2e.test.ts         # 27 escenarios con los datos de ejemplo
 ```
 
-## Contrato con el frontend
+## Decisiones
 
-El frontend (`apps/web`) ya consume estas rutas. Mientras el API no exista, usa un API simulado en memoria
-(`apps/web/src/mocks/`), que es la referencia de qué devuelve cada endpoint:
+- **Autenticación**: token de acceso JWT de 15 min en memoria del navegador y token de refresco en cookie `httpOnly` (7 días), guardado como hash y rotado en cada uso. Si alguien reusa un token ya rotado, se cierran todas las sesiones de ese usuario. Contraseñas con argon2id.
+- **Roles y estado se leen de la base en cada petición**: bloquear una cuenta la saca de inmediato.
+- **Validación**: los mismos esquemas Zod de `@escuela/shared` que usa el frontend.
+- **Errores**: siempre `{ codigo, mensaje, detalles? }`; los errores de MySQL (1062, 1452, 3819…) se traducen en el filtro global.
+- **Reglas de los triggers en el API**, dentro de transacciones: el cupo se valida con `SELECT … FOR UPDATE` sobre el curso (probado con matrículas simultáneas) y los intentos bloquean la matrícula.
+- **Evaluaciones**: el alumno nunca recibe `esCorrecta`; el servidor controla el tiempo (duración y cierre, con 1 min de gracia) y entrega solo el intento vencido.
+- **Códigos de verificación**: 6 dígitos, guardados como hash, vencen en 10 min y se invalidan tras 5 fallos. `EXPONER_CODIGOS=true` los devuelve en la respuesta para probar sin correo (prohibido en producción).
 
-| Método y ruta                                                                                                      | Quién                                |
-| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
-| `POST /auth/login`, `/auth/registro`, `/auth/refresh`, `/auth/logout`, `/auth/recuperar`                           | Público                              |
-| `GET /auth/yo`, `PATCH /auth/perfil`                                                                               | Autenticado                          |
-| `GET /tipos-documento`                                                                                             | Público                              |
-| `GET /cursos`, `GET /cursos/:codigo`                                                                               | Público (solo publicados o en curso) |
-| `GET /admin/cursos`, `POST /cursos`, `PATCH /cursos/:id`, `POST /cursos/:id/publicar`, `POST /cursos/:id/cancelar` | Admin                                |
-| `PUT /cursos/:id/docentes`, `PUT /cursos/:id/prerrequisitos`                                                       | Admin                                |
-| `GET /usuarios`, `POST /usuarios`, `PATCH /usuarios/:id/estado`, `GET /docentes`                                   | Admin                                |
-| `GET /cursos/:id/modulos`                                                                                          | Matriculados y docentes del curso    |
-| `POST /cursos/:id/modulos`, `POST /modulos/:id/lecciones`, `PATCH /modulos/:id/orden`, `DELETE /lecciones/:id`     | Docente del curso                    |
-| `POST /matriculas`, `GET /mis-matriculas`, `PUT /matriculas/:id/progreso/:idLeccion`                               | Estudiante                           |
-| `GET /matriculas`, `PATCH /matriculas/:id/estado`                                                                  | Admin                                |
-| `GET /cursos/:id/matriculas`, `PATCH /matriculas/:id/finalizar`                                                    | Docente responsable                  |
-| `GET /mis-cursos-docente`                                                                                          | Docente                              |
-| `GET /cursos/:id/sesiones`, `POST /cursos/:id/sesiones`, `PATCH /sesiones/:id/grabacion`                           | Matriculados / docente               |
-| `GET /sesiones/:id/asistencias`, `PUT /sesiones/:id/asistencias`                                                   | Docente del curso                    |
-| `GET /cursos/:id/evaluaciones`, `POST /cursos/:id/evaluaciones`, `GET /evaluaciones/:id`                           | Matriculados / docente               |
-| `POST /evaluaciones/:id/preguntas`, `DELETE /preguntas/:id`, `POST /evaluaciones/:id/publicar`                     | Docente del curso                    |
-| `POST /evaluaciones/:id/intentos`, `PUT /intentos/:id/respuestas/:idPregunta`, `POST /intentos/:id/entregar`       | Estudiante                           |
-| `GET /mis-intentos`                                                                                                | Estudiante                           |
-| `GET /por-calificar`, `PATCH /respuestas/:id/calificacion`                                                         | Docente                              |
-| `GET /mis-certificados`, `GET /certificados`, `POST /certificados/:id/anular`                                      | Estudiante / Admin                   |
-| `GET /certificados/validar/:codigo`                                                                                | Público                              |
-| `GET /cursos/:id/anuncios`, `POST /cursos/:id/anuncios`                                                            | Matriculados / docente o admin       |
-| `GET /admin/tipos-documento`, `PATCH /tipos-documento/:id` (habilitar o inhabilitar)                               | Admin                                |
-| `GET /consultas/:tipo/:numero` (DNI → RENIEC, RUC10/RUC20 → SUNAT; en el API real, con un proveedor y caché)       | Autenticado o registro               |
-| `GET /programas`, `GET /admin/programas`, `POST /programas`, `PATCH /programas/:id`, `DELETE /programas/:id`       | Público / Admin                      |
-| `GET /estudiantes`, `POST /cursos/:id/matriculas` (`{ idsEstudiantes }`, resultado por estudiante)                 | Admin                                |
-| `POST /verificaciones` (envía un código de 6 dígitos al correo del admin, vence en 10 min)                         | Admin                                |
-| `PATCH /lecciones/:id`, `POST /lecciones/:id/materiales`, `DELETE /materiales/:id`, `PATCH /preguntas/:id`         | Docente del curso                    |
-| `GET /mi-agenda?desde=AAAA-MM-DD&hasta=AAAA-MM-DD` (clases y evaluaciones para el calendario)                      | Estudiante / Docente                 |
-| `GET /admin/resumen`                                                                                               | Admin                                |
+## Pendiente (siguientes fases)
 
-`PATCH /matriculas/:id/estado` exige `codigo` cuando un admin pasa una matrícula a SUSPENDIDA o RETIRADA. `GET /cursos` acepta `modalidad` y `programa`. Los certificados se generan hoy en el navegador (`apps/web/src/features/certificados/pdf.ts`); el API debe generarlos igual en un job y devolver `urlPdf`.
-
-Errores: siempre `{ codigo, mensaje }` (ver `packages/shared/src/errores.ts`).
+- Envío real de correos (hoy `CorreoService` solo los registra en el log) con BullMQ + Redis.
+- PDF del certificado generado en un job y subido a S3/R2 (`urlPdf`); hoy lo genera el navegador.
+- Subida de archivos (imágenes de anuncios, materiales) a S3/R2; hoy se guardan URLs o una data URL reducida.
+- Proveedor real de RENIEC/SUNAT con token y caché (hoy `PROVEEDOR_IDENTIDAD=simulado`).
+- Job de estados por fecha (PUBLICADO → EN_CURSO) y límite de peticiones en login.
