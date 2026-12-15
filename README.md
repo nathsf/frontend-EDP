@@ -36,7 +36,7 @@ Cuentas de prueba (contraseña `Escuela2026`):
 | Docente responsable           | `docente@escueladigital.pe`    |
 | Administrador                 | `admin@escueladigital.pe`      |
 
-Documentos simulados para probar la consulta a RENIEC y SUNAT al registrar o crear usuarios: DNI `46789012`, `45678901`, `47890123`; RUC10 `10712345671`, `10723456784`; RUC20 `20601234565`, `20487654320` (y `20512345671`, dado de baja). Para suspender o retirar una matrícula, el código que “llega al correo” del admin aparece en un aviso.
+Con el API real, la consulta a RENIEC y SUNAT usa apiperu.pe si pones tu token en `APIPERU_TOKEN` de `apps/api/.env`. Documentos simulados para probarla sin token al registrar o crear usuarios: DNI `46789012`, `45678901`, `47890123`; RUC10 `10712345671`, `10723456784`; RUC20 `20601234565`, `20487654320` (y `20512345671`, dado de baja). Para suspender o retirar una matrícula, el código que “llega al correo” del admin aparece en un aviso.
 
 ### Con el API real
 
@@ -93,7 +93,7 @@ Identidad visual tomada del sitio de la escuela: fondo negro con líneas de circ
 
 ## Plan por fases
 
-El frontend y el backend de las fases 0 a 7 están hechos (el API cubre todas las rutas del simulado). Quedan de la fase 8 y producción: correos con BullMQ, PDF de certificados y archivos en S3/R2, proveedor real de RENIEC/SUNAT y despliegue.
+El frontend y el backend de las fases 0 a 7 están hechos (el API cubre todas las rutas del simulado). Quedan de la fase 8 y producción: correos con BullMQ, PDF de certificados y archivos en S3/R2, acceso oficial a RENIEC/SUNAT (hoy apiperu.pe) y despliegue.
 
 0. Base: monorepo, Docker, migración inicial, CI
 1. Autenticación y roles

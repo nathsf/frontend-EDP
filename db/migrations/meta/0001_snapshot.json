@@ -1,0 +1,2577 @@
+{
+  "version": "5",
+  "dialect": "mysql",
+  "id": "ec743004-ab0f-41b6-8f3a-3e6685cec378",
+  "prevId": "a533e8bb-8edf-4f34-8c6e-dec9b5f44e7c",
+  "tables": {
+    "alternativas": {
+      "name": "alternativas",
+      "columns": {
+        "id_alternativa": {
+          "name": "id_alternativa",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "id_pregunta": {
+          "name": "id_pregunta",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "texto": {
+          "name": "texto",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "es_correcta": {
+          "name": "es_correcta",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "orden": {
+          "name": "orden",
+          "type": "smallint unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "alternativas_id_pregunta_preguntas_id_pregunta_fk": {
+          "name": "alternativas_id_pregunta_preguntas_id_pregunta_fk",
+          "tableFrom": "alternativas",
+          "tableTo": "preguntas",
+          "columnsFrom": [
+            "id_pregunta"
+          ],
+          "columnsTo": [
+            "id_pregunta"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "alternativas_id_alternativa": {
+          "name": "alternativas_id_alternativa",
+          "columns": [
+            "id_alternativa"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "anuncios": {
+      "name": "anuncios",
+      "columns": {
+        "id_anuncio": {
+          "name": "id_anuncio",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "id_curso": {
+          "name": "id_curso",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_usuario": {
+          "name": "id_usuario",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "titulo": {
+          "name": "titulo",
+          "type": "varchar(150)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "contenido": {
+          "name": "contenido",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "imagen_url": {
+          "name": "imagen_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "fecha_publicacion": {
+          "name": "fecha_publicacion",
+          "type": "datetime(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP(3)"
+        },
+        "fecha_expiracion": {
+          "name": "fecha_expiracion",
+          "type": "datetime(3)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ix_anuncio_curso_fecha": {
+          "name": "ix_anuncio_curso_fecha",
+          "columns": [
+            "id_curso",
+            "fecha_publicacion"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "anuncios_id_curso_cursos_id_curso_fk": {
+          "name": "anuncios_id_curso_cursos_id_curso_fk",
+          "tableFrom": "anuncios",
+          "tableTo": "cursos",
+          "columnsFrom": [
+            "id_curso"
+          ],
+          "columnsTo": [
+            "id_curso"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "anuncios_id_usuario_usuarios_id_usuario_fk": {
+          "name": "anuncios_id_usuario_usuarios_id_usuario_fk",
+          "tableFrom": "anuncios",
+          "tableTo": "usuarios",
+          "columnsFrom": [
+            "id_usuario"
+          ],
+          "columnsTo": [
+            "id_usuario"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "anuncios_id_anuncio": {
+          "name": "anuncios_id_anuncio",
+          "columns": [
+            "id_anuncio"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "asistencias": {
+      "name": "asistencias",
+      "columns": {
+        "id_sesion": {
+          "name": "id_sesion",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_matricula": {
+          "name": "id_matricula",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "estado": {
+          "name": "estado",
+          "type": "enum('PRESENTE','AUSENTE','TARDANZA','JUSTIFICADO')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "asistencias_id_sesion_sesiones_id_sesion_fk": {
+          "name": "asistencias_id_sesion_sesiones_id_sesion_fk",
+          "tableFrom": "asistencias",
+          "tableTo": "sesiones",
+          "columnsFrom": [
+            "id_sesion"
+          ],
+          "columnsTo": [
+            "id_sesion"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "asistencias_id_matricula_matriculas_id_matricula_fk": {
+          "name": "asistencias_id_matricula_matriculas_id_matricula_fk",
+          "tableFrom": "asistencias",
+          "tableTo": "matriculas",
+          "columnsFrom": [
+            "id_matricula"
+          ],
+          "columnsTo": [
+            "id_matricula"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "asistencias_id_sesion_id_matricula_pk": {
+          "name": "asistencias_id_sesion_id_matricula_pk",
+          "columns": [
+            "id_sesion",
+            "id_matricula"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "auditoria": {
+      "name": "auditoria",
+      "columns": {
+        "id_auditoria": {
+          "name": "id_auditoria",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "id_usuario": {
+          "name": "id_usuario",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "accion": {
+          "name": "accion",
+          "type": "varchar(60)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "entidad": {
+          "name": "entidad",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_entidad": {
+          "name": "id_entidad",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "detalle": {
+          "name": "detalle",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "fecha": {
+          "name": "fecha",
+          "type": "datetime(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP(3)"
+        }
+      },
+      "indexes": {
+        "ix_auditoria_entidad": {
+          "name": "ix_auditoria_entidad",
+          "columns": [
+            "entidad",
+            "id_entidad"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "auditoria_id_usuario_usuarios_id_usuario_fk": {
+          "name": "auditoria_id_usuario_usuarios_id_usuario_fk",
+          "tableFrom": "auditoria",
+          "tableTo": "usuarios",
+          "columnsFrom": [
+            "id_usuario"
+          ],
+          "columnsTo": [
+            "id_usuario"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "auditoria_id_auditoria": {
+          "name": "auditoria_id_auditoria",
+          "columns": [
+            "id_auditoria"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "certificados": {
+      "name": "certificados",
+      "columns": {
+        "id_certificado": {
+          "name": "id_certificado",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "id_matricula": {
+          "name": "id_matricula",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "codigo_validacion": {
+          "name": "codigo_validacion",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "nombre_estudiante": {
+          "name": "nombre_estudiante",
+          "type": "varchar(200)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tipo_documento": {
+          "name": "tipo_documento",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "numero_documento": {
+          "name": "numero_documento",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fecha_emision": {
+          "name": "fecha_emision",
+          "type": "datetime(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP(3)"
+        },
+        "estado": {
+          "name": "estado",
+          "type": "enum('EMITIDO','ANULADO')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'EMITIDO'"
+        },
+        "url_pdf": {
+          "name": "url_pdf",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ix_certificado_matricula": {
+          "name": "ix_certificado_matricula",
+          "columns": [
+            "id_matricula"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "certificados_id_matricula_matriculas_id_matricula_fk": {
+          "name": "certificados_id_matricula_matriculas_id_matricula_fk",
+          "tableFrom": "certificados",
+          "tableTo": "matriculas",
+          "columnsFrom": [
+            "id_matricula"
+          ],
+          "columnsTo": [
+            "id_matricula"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "certificados_id_certificado": {
+          "name": "certificados_id_certificado",
+          "columns": [
+            "id_certificado"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "certificados_codigo_validacion_unique": {
+          "name": "certificados_codigo_validacion_unique",
+          "columns": [
+            "codigo_validacion"
+          ]
+        }
+      },
+      "checkConstraint": {}
+    },
+    "codigos_verificacion": {
+      "name": "codigos_verificacion",
+      "columns": {
+        "id_codigo": {
+          "name": "id_codigo",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "id_usuario": {
+          "name": "id_usuario",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "codigo_hash": {
+          "name": "codigo_hash",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "accion": {
+          "name": "accion",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expira": {
+          "name": "expira",
+          "type": "datetime(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "usado": {
+          "name": "usado",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "intentos_fallidos": {
+          "name": "intentos_fallidos",
+          "type": "smallint unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "ix_codigo_usuario": {
+          "name": "ix_codigo_usuario",
+          "columns": [
+            "id_usuario"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "codigos_verificacion_id_usuario_usuarios_id_usuario_fk": {
+          "name": "codigos_verificacion_id_usuario_usuarios_id_usuario_fk",
+          "tableFrom": "codigos_verificacion",
+          "tableTo": "usuarios",
+          "columnsFrom": [
+            "id_usuario"
+          ],
+          "columnsTo": [
+            "id_usuario"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "codigos_verificacion_id_codigo": {
+          "name": "codigos_verificacion_id_codigo",
+          "columns": [
+            "id_codigo"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "consultas_identidad": {
+      "name": "consultas_identidad",
+      "columns": {
+        "tipo": {
+          "name": "tipo",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "numero": {
+          "name": "numero",
+          "type": "varchar(11)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "proveedor": {
+          "name": "proveedor",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "respuesta": {
+          "name": "respuesta",
+          "type": "json",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fecha_consulta": {
+          "name": "fecha_consulta",
+          "type": "datetime(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP(3)"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "consultas_identidad_tipo_numero_pk": {
+          "name": "consultas_identidad_tipo_numero_pk",
+          "columns": [
+            "tipo",
+            "numero"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "curso_docentes": {
+      "name": "curso_docentes",
+      "columns": {
+        "id_curso": {
+          "name": "id_curso",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_docente": {
+          "name": "id_docente",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "es_responsable": {
+          "name": "es_responsable",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "curso_docentes_id_curso_cursos_id_curso_fk": {
+          "name": "curso_docentes_id_curso_cursos_id_curso_fk",
+          "tableFrom": "curso_docentes",
+          "tableTo": "cursos",
+          "columnsFrom": [
+            "id_curso"
+          ],
+          "columnsTo": [
+            "id_curso"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "curso_docentes_id_docente_docentes_id_docente_fk": {
+          "name": "curso_docentes_id_docente_docentes_id_docente_fk",
+          "tableFrom": "curso_docentes",
+          "tableTo": "docentes",
+          "columnsFrom": [
+            "id_docente"
+          ],
+          "columnsTo": [
+            "id_docente"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "curso_docentes_id_curso_id_docente_pk": {
+          "name": "curso_docentes_id_curso_id_docente_pk",
+          "columns": [
+            "id_curso",
+            "id_docente"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "curso_prerrequisitos": {
+      "name": "curso_prerrequisitos",
+      "columns": {
+        "id_curso": {
+          "name": "id_curso",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_curso_requisito": {
+          "name": "id_curso_requisito",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "curso_prerrequisitos_id_curso_cursos_id_curso_fk": {
+          "name": "curso_prerrequisitos_id_curso_cursos_id_curso_fk",
+          "tableFrom": "curso_prerrequisitos",
+          "tableTo": "cursos",
+          "columnsFrom": [
+            "id_curso"
+          ],
+          "columnsTo": [
+            "id_curso"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "curso_prerrequisitos_id_curso_requisito_cursos_id_curso_fk": {
+          "name": "curso_prerrequisitos_id_curso_requisito_cursos_id_curso_fk",
+          "tableFrom": "curso_prerrequisitos",
+          "tableTo": "cursos",
+          "columnsFrom": [
+            "id_curso_requisito"
+          ],
+          "columnsTo": [
+            "id_curso"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "curso_prerrequisitos_id_curso_id_curso_requisito_pk": {
+          "name": "curso_prerrequisitos_id_curso_id_curso_requisito_pk",
+          "columns": [
+            "id_curso",
+            "id_curso_requisito"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "cursos": {
+      "name": "cursos",
+      "columns": {
+        "id_curso": {
+          "name": "id_curso",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "codigo": {
+          "name": "codigo",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "varchar(150)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "descripcion": {
+          "name": "descripcion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "nivel": {
+          "name": "nivel",
+          "type": "enum('BASICO','INTERMEDIO','AVANZADO')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "modalidad": {
+          "name": "modalidad",
+          "type": "enum('SINCRONO','ASINCRONO','MIXTO')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "duracion_horas": {
+          "name": "duracion_horas",
+          "type": "smallint unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "capacidad_maxima": {
+          "name": "capacidad_maxima",
+          "type": "smallint unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "nota_aprobatoria": {
+          "name": "nota_aprobatoria",
+          "type": "decimal(5,2)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fecha_inicio": {
+          "name": "fecha_inicio",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fecha_fin": {
+          "name": "fecha_fin",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "estado": {
+          "name": "estado",
+          "type": "enum('BORRADOR','PUBLICADO','EN_CURSO','FINALIZADO','CANCELADO')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'BORRADOR'"
+        },
+        "imagen_url": {
+          "name": "imagen_url",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "id_programa": {
+          "name": "id_programa",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "cursos_id_programa_programas_id_programa_fk": {
+          "name": "cursos_id_programa_programas_id_programa_fk",
+          "tableFrom": "cursos",
+          "tableTo": "programas",
+          "columnsFrom": [
+            "id_programa"
+          ],
+          "columnsTo": [
+            "id_programa"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "cursos_id_curso": {
+          "name": "cursos_id_curso",
+          "columns": [
+            "id_curso"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "cursos_codigo_unique": {
+          "name": "cursos_codigo_unique",
+          "columns": [
+            "codigo"
+          ]
+        }
+      },
+      "checkConstraint": {
+        "chk_curso_fechas": {
+          "name": "chk_curso_fechas",
+          "value": "`cursos`.`fecha_fin` >= `cursos`.`fecha_inicio`"
+        },
+        "chk_curso_capacidad": {
+          "name": "chk_curso_capacidad",
+          "value": "`cursos`.`capacidad_maxima` > 0"
+        },
+        "chk_curso_nota": {
+          "name": "chk_curso_nota",
+          "value": "`cursos`.`nota_aprobatoria` BETWEEN 0 AND 20"
+        }
+      }
+    },
+    "docentes": {
+      "name": "docentes",
+      "columns": {
+        "id_docente": {
+          "name": "id_docente",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "id_usuario": {
+          "name": "id_usuario",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "especialidad": {
+          "name": "especialidad",
+          "type": "varchar(150)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "docentes_id_usuario_usuarios_id_usuario_fk": {
+          "name": "docentes_id_usuario_usuarios_id_usuario_fk",
+          "tableFrom": "docentes",
+          "tableTo": "usuarios",
+          "columnsFrom": [
+            "id_usuario"
+          ],
+          "columnsTo": [
+            "id_usuario"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "docentes_id_docente": {
+          "name": "docentes_id_docente",
+          "columns": [
+            "id_docente"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "docentes_id_usuario_unique": {
+          "name": "docentes_id_usuario_unique",
+          "columns": [
+            "id_usuario"
+          ]
+        }
+      },
+      "checkConstraint": {}
+    },
+    "estudiantes": {
+      "name": "estudiantes",
+      "columns": {
+        "id_estudiante": {
+          "name": "id_estudiante",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "id_usuario": {
+          "name": "id_usuario",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "estudiantes_id_usuario_usuarios_id_usuario_fk": {
+          "name": "estudiantes_id_usuario_usuarios_id_usuario_fk",
+          "tableFrom": "estudiantes",
+          "tableTo": "usuarios",
+          "columnsFrom": [
+            "id_usuario"
+          ],
+          "columnsTo": [
+            "id_usuario"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "estudiantes_id_estudiante": {
+          "name": "estudiantes_id_estudiante",
+          "columns": [
+            "id_estudiante"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "estudiantes_id_usuario_unique": {
+          "name": "estudiantes_id_usuario_unique",
+          "columns": [
+            "id_usuario"
+          ]
+        }
+      },
+      "checkConstraint": {}
+    },
+    "evaluaciones": {
+      "name": "evaluaciones",
+      "columns": {
+        "id_evaluacion": {
+          "name": "id_evaluacion",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "id_curso": {
+          "name": "id_curso",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "titulo": {
+          "name": "titulo",
+          "type": "varchar(150)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "descripcion": {
+          "name": "descripcion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "enum('EXAMEN','PRACTICA','CUESTIONARIO','TAREA')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fecha_inicio": {
+          "name": "fecha_inicio",
+          "type": "datetime(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fecha_fin": {
+          "name": "fecha_fin",
+          "type": "datetime(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "duracion_minutos": {
+          "name": "duracion_minutos",
+          "type": "smallint unsigned",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "puntaje_maximo": {
+          "name": "puntaje_maximo",
+          "type": "decimal(5,2)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "nota_minima": {
+          "name": "nota_minima",
+          "type": "decimal(5,2)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "intentos_permitidos": {
+          "name": "intentos_permitidos",
+          "type": "smallint unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "estado": {
+          "name": "estado",
+          "type": "enum('BORRADOR','PUBLICADA','CERRADA')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'BORRADOR'"
+        }
+      },
+      "indexes": {
+        "ix_evaluacion_curso": {
+          "name": "ix_evaluacion_curso",
+          "columns": [
+            "id_curso"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "evaluaciones_id_curso_cursos_id_curso_fk": {
+          "name": "evaluaciones_id_curso_cursos_id_curso_fk",
+          "tableFrom": "evaluaciones",
+          "tableTo": "cursos",
+          "columnsFrom": [
+            "id_curso"
+          ],
+          "columnsTo": [
+            "id_curso"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "evaluaciones_id_evaluacion": {
+          "name": "evaluaciones_id_evaluacion",
+          "columns": [
+            "id_evaluacion"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {
+        "chk_evaluacion_fechas": {
+          "name": "chk_evaluacion_fechas",
+          "value": "`evaluaciones`.`fecha_fin` > `evaluaciones`.`fecha_inicio`"
+        },
+        "chk_evaluacion_nota": {
+          "name": "chk_evaluacion_nota",
+          "value": "`evaluaciones`.`nota_minima` <= `evaluaciones`.`puntaje_maximo`"
+        }
+      }
+    },
+    "intentos": {
+      "name": "intentos",
+      "columns": {
+        "id_intento": {
+          "name": "id_intento",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "id_evaluacion": {
+          "name": "id_evaluacion",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_matricula": {
+          "name": "id_matricula",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "numero_intento": {
+          "name": "numero_intento",
+          "type": "smallint unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fecha_inicio": {
+          "name": "fecha_inicio",
+          "type": "datetime(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP(3)"
+        },
+        "fecha_entrega": {
+          "name": "fecha_entrega",
+          "type": "datetime(3)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "puntaje_obtenido": {
+          "name": "puntaje_obtenido",
+          "type": "decimal(5,2)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "estado": {
+          "name": "estado",
+          "type": "enum('EN_CURSO','ENTREGADO','CALIFICADO','ANULADO')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'EN_CURSO'"
+        },
+        "calificado_por": {
+          "name": "calificado_por",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "fecha_calificacion": {
+          "name": "fecha_calificacion",
+          "type": "datetime(3)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "uq_intento": {
+          "name": "uq_intento",
+          "columns": [
+            "id_evaluacion",
+            "id_matricula",
+            "numero_intento"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "intentos_id_evaluacion_evaluaciones_id_evaluacion_fk": {
+          "name": "intentos_id_evaluacion_evaluaciones_id_evaluacion_fk",
+          "tableFrom": "intentos",
+          "tableTo": "evaluaciones",
+          "columnsFrom": [
+            "id_evaluacion"
+          ],
+          "columnsTo": [
+            "id_evaluacion"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "intentos_id_matricula_matriculas_id_matricula_fk": {
+          "name": "intentos_id_matricula_matriculas_id_matricula_fk",
+          "tableFrom": "intentos",
+          "tableTo": "matriculas",
+          "columnsFrom": [
+            "id_matricula"
+          ],
+          "columnsTo": [
+            "id_matricula"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "intentos_calificado_por_usuarios_id_usuario_fk": {
+          "name": "intentos_calificado_por_usuarios_id_usuario_fk",
+          "tableFrom": "intentos",
+          "tableTo": "usuarios",
+          "columnsFrom": [
+            "calificado_por"
+          ],
+          "columnsTo": [
+            "id_usuario"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "intentos_id_intento": {
+          "name": "intentos_id_intento",
+          "columns": [
+            "id_intento"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "lecciones": {
+      "name": "lecciones",
+      "columns": {
+        "id_leccion": {
+          "name": "id_leccion",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "id_modulo": {
+          "name": "id_modulo",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "titulo": {
+          "name": "titulo",
+          "type": "varchar(150)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "enum('VIDEO','DOCUMENTO','ENLACE','TEXTO')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "contenido": {
+          "name": "contenido",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "url_contenido": {
+          "name": "url_contenido",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "duracion_minutos": {
+          "name": "duracion_minutos",
+          "type": "smallint unsigned",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "orden": {
+          "name": "orden",
+          "type": "smallint unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ix_leccion_modulo": {
+          "name": "ix_leccion_modulo",
+          "columns": [
+            "id_modulo",
+            "orden"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "lecciones_id_modulo_modulos_id_modulo_fk": {
+          "name": "lecciones_id_modulo_modulos_id_modulo_fk",
+          "tableFrom": "lecciones",
+          "tableTo": "modulos",
+          "columnsFrom": [
+            "id_modulo"
+          ],
+          "columnsTo": [
+            "id_modulo"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "lecciones_id_leccion": {
+          "name": "lecciones_id_leccion",
+          "columns": [
+            "id_leccion"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "materiales": {
+      "name": "materiales",
+      "columns": {
+        "id_material": {
+          "name": "id_material",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "id_curso": {
+          "name": "id_curso",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_leccion": {
+          "name": "id_leccion",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "id_sesion": {
+          "name": "id_sesion",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "titulo": {
+          "name": "titulo",
+          "type": "varchar(150)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "url": {
+          "name": "url",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tipo_archivo": {
+          "name": "tipo_archivo",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "materiales_id_curso_cursos_id_curso_fk": {
+          "name": "materiales_id_curso_cursos_id_curso_fk",
+          "tableFrom": "materiales",
+          "tableTo": "cursos",
+          "columnsFrom": [
+            "id_curso"
+          ],
+          "columnsTo": [
+            "id_curso"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "materiales_id_leccion_lecciones_id_leccion_fk": {
+          "name": "materiales_id_leccion_lecciones_id_leccion_fk",
+          "tableFrom": "materiales",
+          "tableTo": "lecciones",
+          "columnsFrom": [
+            "id_leccion"
+          ],
+          "columnsTo": [
+            "id_leccion"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "materiales_id_sesion_sesiones_id_sesion_fk": {
+          "name": "materiales_id_sesion_sesiones_id_sesion_fk",
+          "tableFrom": "materiales",
+          "tableTo": "sesiones",
+          "columnsFrom": [
+            "id_sesion"
+          ],
+          "columnsTo": [
+            "id_sesion"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "materiales_id_material": {
+          "name": "materiales_id_material",
+          "columns": [
+            "id_material"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "matriculas": {
+      "name": "matriculas",
+      "columns": {
+        "id_matricula": {
+          "name": "id_matricula",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "id_curso": {
+          "name": "id_curso",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_estudiante": {
+          "name": "id_estudiante",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fecha_matricula": {
+          "name": "fecha_matricula",
+          "type": "datetime(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP(3)"
+        },
+        "estado": {
+          "name": "estado",
+          "type": "enum('ACTIVA','RETIRADA','SUSPENDIDA','FINALIZADA')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'ACTIVA'"
+        },
+        "nota_final": {
+          "name": "nota_final",
+          "type": "decimal(5,2)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "resultado": {
+          "name": "resultado",
+          "type": "enum('PENDIENTE','APROBADO','DESAPROBADO')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'PENDIENTE'"
+        },
+        "fecha_finalizacion": {
+          "name": "fecha_finalizacion",
+          "type": "datetime(3)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "uq_matricula": {
+          "name": "uq_matricula",
+          "columns": [
+            "id_estudiante",
+            "id_curso"
+          ],
+          "isUnique": true
+        },
+        "ix_matricula_curso_estado": {
+          "name": "ix_matricula_curso_estado",
+          "columns": [
+            "id_curso",
+            "estado"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "matriculas_id_curso_cursos_id_curso_fk": {
+          "name": "matriculas_id_curso_cursos_id_curso_fk",
+          "tableFrom": "matriculas",
+          "tableTo": "cursos",
+          "columnsFrom": [
+            "id_curso"
+          ],
+          "columnsTo": [
+            "id_curso"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "matriculas_id_estudiante_estudiantes_id_estudiante_fk": {
+          "name": "matriculas_id_estudiante_estudiantes_id_estudiante_fk",
+          "tableFrom": "matriculas",
+          "tableTo": "estudiantes",
+          "columnsFrom": [
+            "id_estudiante"
+          ],
+          "columnsTo": [
+            "id_estudiante"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "matriculas_id_matricula": {
+          "name": "matriculas_id_matricula",
+          "columns": [
+            "id_matricula"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {
+        "chk_matricula_nota": {
+          "name": "chk_matricula_nota",
+          "value": "`matriculas`.`nota_final` IS NULL OR `matriculas`.`nota_final` BETWEEN 0 AND 20"
+        }
+      }
+    },
+    "modulos": {
+      "name": "modulos",
+      "columns": {
+        "id_modulo": {
+          "name": "id_modulo",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "id_curso": {
+          "name": "id_curso",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "titulo": {
+          "name": "titulo",
+          "type": "varchar(150)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "descripcion": {
+          "name": "descripcion",
+          "type": "varchar(1000)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "orden": {
+          "name": "orden",
+          "type": "smallint unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ix_modulo_curso": {
+          "name": "ix_modulo_curso",
+          "columns": [
+            "id_curso",
+            "orden"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "modulos_id_curso_cursos_id_curso_fk": {
+          "name": "modulos_id_curso_cursos_id_curso_fk",
+          "tableFrom": "modulos",
+          "tableTo": "cursos",
+          "columnsFrom": [
+            "id_curso"
+          ],
+          "columnsTo": [
+            "id_curso"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "modulos_id_modulo": {
+          "name": "modulos_id_modulo",
+          "columns": [
+            "id_modulo"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "preguntas": {
+      "name": "preguntas",
+      "columns": {
+        "id_pregunta": {
+          "name": "id_pregunta",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "id_evaluacion": {
+          "name": "id_evaluacion",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "enunciado": {
+          "name": "enunciado",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "enum('OPCION_UNICA','OPCION_MULTIPLE','ABIERTA')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "puntaje": {
+          "name": "puntaje",
+          "type": "decimal(5,2)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "orden": {
+          "name": "orden",
+          "type": "smallint unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "preguntas_id_evaluacion_evaluaciones_id_evaluacion_fk": {
+          "name": "preguntas_id_evaluacion_evaluaciones_id_evaluacion_fk",
+          "tableFrom": "preguntas",
+          "tableTo": "evaluaciones",
+          "columnsFrom": [
+            "id_evaluacion"
+          ],
+          "columnsTo": [
+            "id_evaluacion"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "preguntas_id_pregunta": {
+          "name": "preguntas_id_pregunta",
+          "columns": [
+            "id_pregunta"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "programas": {
+      "name": "programas",
+      "columns": {
+        "id_programa": {
+          "name": "id_programa",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "varchar(150)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "descripcion": {
+          "name": "descripcion",
+          "type": "varchar(1000)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "orden": {
+          "name": "orden",
+          "type": "smallint unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "programas_id_programa": {
+          "name": "programas_id_programa",
+          "columns": [
+            "id_programa"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "programas_nombre_unique": {
+          "name": "programas_nombre_unique",
+          "columns": [
+            "nombre"
+          ]
+        }
+      },
+      "checkConstraint": {}
+    },
+    "progreso_lecciones": {
+      "name": "progreso_lecciones",
+      "columns": {
+        "id_matricula": {
+          "name": "id_matricula",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_leccion": {
+          "name": "id_leccion",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "completada": {
+          "name": "completada",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "fecha_completado": {
+          "name": "fecha_completado",
+          "type": "datetime(3)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "progreso_lecciones_id_matricula_matriculas_id_matricula_fk": {
+          "name": "progreso_lecciones_id_matricula_matriculas_id_matricula_fk",
+          "tableFrom": "progreso_lecciones",
+          "tableTo": "matriculas",
+          "columnsFrom": [
+            "id_matricula"
+          ],
+          "columnsTo": [
+            "id_matricula"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "progreso_lecciones_id_leccion_lecciones_id_leccion_fk": {
+          "name": "progreso_lecciones_id_leccion_lecciones_id_leccion_fk",
+          "tableFrom": "progreso_lecciones",
+          "tableTo": "lecciones",
+          "columnsFrom": [
+            "id_leccion"
+          ],
+          "columnsTo": [
+            "id_leccion"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "progreso_lecciones_id_matricula_id_leccion_pk": {
+          "name": "progreso_lecciones_id_matricula_id_leccion_pk",
+          "columns": [
+            "id_matricula",
+            "id_leccion"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "respuesta_alternativas": {
+      "name": "respuesta_alternativas",
+      "columns": {
+        "id_respuesta": {
+          "name": "id_respuesta",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_alternativa": {
+          "name": "id_alternativa",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "respuesta_alternativas_id_respuesta_respuestas_id_respuesta_fk": {
+          "name": "respuesta_alternativas_id_respuesta_respuestas_id_respuesta_fk",
+          "tableFrom": "respuesta_alternativas",
+          "tableTo": "respuestas",
+          "columnsFrom": [
+            "id_respuesta"
+          ],
+          "columnsTo": [
+            "id_respuesta"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "fk_resp_alt_alternativa": {
+          "name": "fk_resp_alt_alternativa",
+          "tableFrom": "respuesta_alternativas",
+          "tableTo": "alternativas",
+          "columnsFrom": [
+            "id_alternativa"
+          ],
+          "columnsTo": [
+            "id_alternativa"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "respuesta_alternativas_id_respuesta_id_alternativa_pk": {
+          "name": "respuesta_alternativas_id_respuesta_id_alternativa_pk",
+          "columns": [
+            "id_respuesta",
+            "id_alternativa"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "respuestas": {
+      "name": "respuestas",
+      "columns": {
+        "id_respuesta": {
+          "name": "id_respuesta",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "id_intento": {
+          "name": "id_intento",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_pregunta": {
+          "name": "id_pregunta",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "texto_respuesta": {
+          "name": "texto_respuesta",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "puntaje": {
+          "name": "puntaje",
+          "type": "decimal(5,2)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "observacion": {
+          "name": "observacion",
+          "type": "varchar(1000)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "uq_respuesta": {
+          "name": "uq_respuesta",
+          "columns": [
+            "id_intento",
+            "id_pregunta"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "respuestas_id_intento_intentos_id_intento_fk": {
+          "name": "respuestas_id_intento_intentos_id_intento_fk",
+          "tableFrom": "respuestas",
+          "tableTo": "intentos",
+          "columnsFrom": [
+            "id_intento"
+          ],
+          "columnsTo": [
+            "id_intento"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "respuestas_id_pregunta_preguntas_id_pregunta_fk": {
+          "name": "respuestas_id_pregunta_preguntas_id_pregunta_fk",
+          "tableFrom": "respuestas",
+          "tableTo": "preguntas",
+          "columnsFrom": [
+            "id_pregunta"
+          ],
+          "columnsTo": [
+            "id_pregunta"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "respuestas_id_respuesta": {
+          "name": "respuestas_id_respuesta",
+          "columns": [
+            "id_respuesta"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "sesiones": {
+      "name": "sesiones",
+      "columns": {
+        "id_sesion": {
+          "name": "id_sesion",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "id_curso": {
+          "name": "id_curso",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_docente": {
+          "name": "id_docente",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "titulo": {
+          "name": "titulo",
+          "type": "varchar(150)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "plataforma": {
+          "name": "plataforma",
+          "type": "enum('ZOOM','MEET','TEAMS','JITSI')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "enlace": {
+          "name": "enlace",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fecha_inicio": {
+          "name": "fecha_inicio",
+          "type": "datetime(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fecha_fin": {
+          "name": "fecha_fin",
+          "type": "datetime(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "estado": {
+          "name": "estado",
+          "type": "enum('PROGRAMADA','EN_CURSO','FINALIZADA','CANCELADA')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'PROGRAMADA'"
+        },
+        "url_grabacion": {
+          "name": "url_grabacion",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "grabacion_visible": {
+          "name": "grabacion_visible",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        }
+      },
+      "indexes": {
+        "ix_sesion_curso_fecha": {
+          "name": "ix_sesion_curso_fecha",
+          "columns": [
+            "id_curso",
+            "fecha_inicio"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "sesiones_id_curso_cursos_id_curso_fk": {
+          "name": "sesiones_id_curso_cursos_id_curso_fk",
+          "tableFrom": "sesiones",
+          "tableTo": "cursos",
+          "columnsFrom": [
+            "id_curso"
+          ],
+          "columnsTo": [
+            "id_curso"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "sesiones_id_docente_docentes_id_docente_fk": {
+          "name": "sesiones_id_docente_docentes_id_docente_fk",
+          "tableFrom": "sesiones",
+          "tableTo": "docentes",
+          "columnsFrom": [
+            "id_docente"
+          ],
+          "columnsTo": [
+            "id_docente"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "sesiones_id_sesion": {
+          "name": "sesiones_id_sesion",
+          "columns": [
+            "id_sesion"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {
+        "chk_sesion_fechas": {
+          "name": "chk_sesion_fechas",
+          "value": "`sesiones`.`fecha_fin` > `sesiones`.`fecha_inicio`"
+        },
+        "chk_sesion_grabacion": {
+          "name": "chk_sesion_grabacion",
+          "value": "`sesiones`.`grabacion_visible` = FALSE OR `sesiones`.`url_grabacion` IS NOT NULL"
+        }
+      }
+    },
+    "tipos_documento": {
+      "name": "tipos_documento",
+      "columns": {
+        "id_tipo_documento": {
+          "name": "id_tipo_documento",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "codigo": {
+          "name": "codigo",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "longitud_maxima": {
+          "name": "longitud_maxima",
+          "type": "smallint unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "activo": {
+          "name": "activo",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "tipos_documento_id_tipo_documento": {
+          "name": "tipos_documento_id_tipo_documento",
+          "columns": [
+            "id_tipo_documento"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "tipos_documento_codigo_unique": {
+          "name": "tipos_documento_codigo_unique",
+          "columns": [
+            "codigo"
+          ]
+        }
+      },
+      "checkConstraint": {}
+    },
+    "tokens_recuperacion": {
+      "name": "tokens_recuperacion",
+      "columns": {
+        "id_token": {
+          "name": "id_token",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "id_usuario": {
+          "name": "id_usuario",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expira": {
+          "name": "expira",
+          "type": "datetime(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "usado": {
+          "name": "usado",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "tokens_recuperacion_id_usuario_usuarios_id_usuario_fk": {
+          "name": "tokens_recuperacion_id_usuario_usuarios_id_usuario_fk",
+          "tableFrom": "tokens_recuperacion",
+          "tableTo": "usuarios",
+          "columnsFrom": [
+            "id_usuario"
+          ],
+          "columnsTo": [
+            "id_usuario"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "tokens_recuperacion_id_token": {
+          "name": "tokens_recuperacion_id_token",
+          "columns": [
+            "id_token"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "tokens_recuperacion_token_hash_unique": {
+          "name": "tokens_recuperacion_token_hash_unique",
+          "columns": [
+            "token_hash"
+          ]
+        }
+      },
+      "checkConstraint": {}
+    },
+    "tokens_refresco": {
+      "name": "tokens_refresco",
+      "columns": {
+        "id_token": {
+          "name": "id_token",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "id_usuario": {
+          "name": "id_usuario",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expira": {
+          "name": "expira",
+          "type": "datetime(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "revocado": {
+          "name": "revocado",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "fecha_creacion": {
+          "name": "fecha_creacion",
+          "type": "datetime(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP(3)"
+        }
+      },
+      "indexes": {
+        "ix_refresco_usuario": {
+          "name": "ix_refresco_usuario",
+          "columns": [
+            "id_usuario"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "tokens_refresco_id_usuario_usuarios_id_usuario_fk": {
+          "name": "tokens_refresco_id_usuario_usuarios_id_usuario_fk",
+          "tableFrom": "tokens_refresco",
+          "tableTo": "usuarios",
+          "columnsFrom": [
+            "id_usuario"
+          ],
+          "columnsTo": [
+            "id_usuario"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "tokens_refresco_id_token": {
+          "name": "tokens_refresco_id_token",
+          "columns": [
+            "id_token"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "tokens_refresco_token_hash_unique": {
+          "name": "tokens_refresco_token_hash_unique",
+          "columns": [
+            "token_hash"
+          ]
+        }
+      },
+      "checkConstraint": {}
+    },
+    "usuario_roles": {
+      "name": "usuario_roles",
+      "columns": {
+        "id_usuario": {
+          "name": "id_usuario",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "rol": {
+          "name": "rol",
+          "type": "enum('ADMIN','DOCENTE','ESTUDIANTE')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "usuario_roles_id_usuario_usuarios_id_usuario_fk": {
+          "name": "usuario_roles_id_usuario_usuarios_id_usuario_fk",
+          "tableFrom": "usuario_roles",
+          "tableTo": "usuarios",
+          "columnsFrom": [
+            "id_usuario"
+          ],
+          "columnsTo": [
+            "id_usuario"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "usuario_roles_id_usuario_rol_pk": {
+          "name": "usuario_roles_id_usuario_rol_pk",
+          "columns": [
+            "id_usuario",
+            "rol"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "usuarios": {
+      "name": "usuarios",
+      "columns": {
+        "id_usuario": {
+          "name": "id_usuario",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "nombres": {
+          "name": "nombres",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "apellidos": {
+          "name": "apellidos",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "correo": {
+          "name": "correo",
+          "type": "varchar(150)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "telefono": {
+          "name": "telefono",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "id_tipo_documento": {
+          "name": "id_tipo_documento",
+          "type": "int unsigned",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "numero_documento": {
+          "name": "numero_documento",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "razon_social": {
+          "name": "razon_social",
+          "type": "varchar(200)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "foto_url": {
+          "name": "foto_url",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "estado": {
+          "name": "estado",
+          "type": "enum('ACTIVO','INACTIVO','BLOQUEADO')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'ACTIVO'"
+        },
+        "ultimo_acceso": {
+          "name": "ultimo_acceso",
+          "type": "datetime(3)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "fecha_creacion": {
+          "name": "fecha_creacion",
+          "type": "datetime(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP(3)"
+        }
+      },
+      "indexes": {
+        "uq_usuario_correo": {
+          "name": "uq_usuario_correo",
+          "columns": [
+            "correo"
+          ],
+          "isUnique": true
+        },
+        "uq_usuario_documento": {
+          "name": "uq_usuario_documento",
+          "columns": [
+            "id_tipo_documento",
+            "numero_documento"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "usuarios_id_tipo_documento_tipos_documento_id_tipo_documento_fk": {
+          "name": "usuarios_id_tipo_documento_tipos_documento_id_tipo_documento_fk",
+          "tableFrom": "usuarios",
+          "tableTo": "tipos_documento",
+          "columnsFrom": [
+            "id_tipo_documento"
+          ],
+          "columnsTo": [
+            "id_tipo_documento"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "usuarios_id_usuario": {
+          "name": "usuarios_id_usuario",
+          "columns": [
+            "id_usuario"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {
+        "chk_usuario_documento": {
+          "name": "chk_usuario_documento",
+          "value": "(`usuarios`.`id_tipo_documento` IS NULL) = (`usuarios`.`numero_documento` IS NULL)"
+        }
+      }
+    }
+  },
+  "views": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "tables": {},
+    "indexes": {}
+  }
+}

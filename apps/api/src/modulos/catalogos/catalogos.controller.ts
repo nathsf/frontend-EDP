@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Inject, Param, Patch, Post } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Inject, Ip, Param, Patch, Post } from '@nestjs/common'
 import { type Programa, type ProgramaFormInput, programaFormSchema } from '@escuela/shared'
 import { and, asc, count, eq, inArray, or } from 'drizzle-orm'
 import { z } from 'zod'
@@ -66,8 +66,8 @@ export class CatalogosController {
   /** En producción la consulta la hace el API con un proveedor autorizado, nunca el navegador. */
   @Publico()
   @Get('consultas/:tipo/:numero')
-  consultar(@Param('tipo') tipo: string, @Param('numero') numero: string) {
-    return this.identidad.consultar(tipo, numero)
+  consultar(@Param('tipo') tipo: string, @Param('numero') numero: string, @Ip() ip: string) {
+    return this.identidad.consultar(tipo, numero, ip)
   }
 
   // ---- programas (módulos padre que agrupan cursos) ----
