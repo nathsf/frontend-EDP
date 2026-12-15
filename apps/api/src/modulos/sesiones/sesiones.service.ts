@@ -1,0 +1,228 @@
+import { Inject, Injectable } from '@nestjs/common'
+import type {
+  Asistencia,
+  EstadoAsistencia,
+  EstadoSesion,
+  GrabacionFormInput,
+  Sesion,
+  SesionFormInput,
+} from '@escuela/shared'
+import { and, asc, eq, gte, inArray, ne } from 'drizzle-orm'
+import type { UsuarioToken } from '../../common/decoradores'
+import { ErrorApi, noEncontrado } from '../../common/errores'
+import { aFecha, iso } from '../../common/fechas'
+import { DB, type Db } from '../../database/conexion'
+import {
+  asistencias,
+  cursos,
+  docentes,
+  matriculas,
+  sesiones,
+  usuarios,
+} from '../../database/schema'
+import { nombreCompleto, NucleoService } from '../../nucleo/nucleo.service'
+
+type SesionFila = typeof sesiones.$inferSelect
+
+@Injectable()
+export class SesionesService {
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    private readonly nucleo: NucleoService,
+  ) {}
+
+  /** Al alumno no se le muestra la grabación hasta que el docente la marca visible. */
+  async aSesiones(filas: SesionFila[], ocultarGrabacion: boolean): Promise<Sesion[]> {
+    if (!filas.length) return []
+    const nombres = await this.db
+      .select({ id: docentes.idDocente, nombres: usuarios.nombres, apellidos: usuarios.apellidos })
+      .from(docentes)
+      .innerJoin(usuarios, eq(usuarios.idUsuario, docentes.idUsuario))
+      .where(
+        inArray(
+          docentes.idDocente,
+          filas.map((s) => s.idDocente),
+        ),
+      )
+    return filas.map(({ idDocente, ...s }) => {
+      const d = nombres.find((n) => n.id === idDocente)
+      return {
+        ...s,
+        docente: d ? nombreCompleto(d) : '—',
+        fechaInicio: iso(s.fechaInicio),
+        fechaFin: iso(s.fechaFin),
+        urlGrabacion: ocultarGrabacion && !s.grabacionVisible ? null : s.urlGrabacion,
+      }
+    })
+  }
+
+  private async sesion(idSesion: number) {
+    const [s] = await this.db.select().from(sesiones).where(eq(sesiones.idSesion, idSesion))
+    if (!s) throw noEncontrado('Sesión no encontrada')
+    return s
+  }
+
+  async delCurso(usr: UsuarioToken, idCurso: number) {
+    await this.nucleo.exigirAccesoCurso(usr, idCurso)
+    const filas = await this.db
+      .select()
+      .from(sesiones)
+      .where(eq(sesiones.idCurso, idCurso))
+      .orderBy(asc(sesiones.fechaInicio))
+    return this.aSesiones(filas, !this.nucleo.esPersonal(usr))
+  }
+
+  /** Próximas clases de los cursos del usuario (matrículas activas o cursos que dicta). */
+  async mias(usr: UsuarioToken) {
+    const ids: number[] = []
+    const est = await this.nucleo.estudianteDe(usr.idUsuario)
+    if (est) {
+      const mats = await this.db
+        .select({ id: matriculas.idCurso })
+        .from(matriculas)
+        .where(and(eq(matriculas.idEstudiante, est.idEstudiante), eq(matriculas.estado, 'ACTIVA')))
+      ids.push(...mats.map((m) => m.id))
+    }
+    const doc = await this.nucleo.docenteDe(usr.idUsuario)
+    if (doc) ids.push(...(await this.nucleo.cursosDelDocente(doc.idDocente)))
+    if (!ids.length) return []
+    const filas = await this.db
+      .select({ s: sesiones, curso: cursos.nombre })
+      .from(sesiones)
+      .innerJoin(cursos, eq(cursos.idCurso, sesiones.idCurso))
+      .where(
+        and(
+          inArray(sesiones.idCurso, ids),
+          ne(sesiones.estado, 'CANCELADA'),
+          gte(sesiones.fechaFin, new Date()),
+        ),
+      )
+      .orderBy(asc(sesiones.fechaInicio))
+    const dto = await this.aSesiones(
+      filas.map((f) => f.s),
+      !doc,
+    )
+    return dto.map((s, i) => ({ ...s, curso: filas[i]!.curso }))
+  }
+
+  async crear(usr: UsuarioToken, idCurso: number, d: SesionFormInput) {
+    await this.nucleo.cursoPorId(idCurso)
+    const { idDocente } = await this.nucleo.exigirDocenteDelCurso(usr.idUsuario, idCurso)
+    const fechaInicio = aFecha(d.fechaInicio)
+    const fechaFin = aFecha(d.fechaFin)
+    if (fechaFin <= fechaInicio) {
+      throw new ErrorApi(422, 'RESTRICCION', 'La sesión termina antes de empezar')
+    }
+    const [nueva] = await this.db
+      .insert(sesiones)
+      .values({
+        idCurso,
+        idDocente,
+        titulo: d.titulo,
+        plataforma: d.plataforma,
+        enlace: d.enlace,
+        fechaInicio,
+        fechaFin,
+      })
+      .$returningId()
+    const [dto] = await this.aSesiones([await this.sesion(nueva!.idSesion)], false)
+    return dto
+  }
+
+  async cambiarEstado(usr: UsuarioToken, idSesion: number, estado: EstadoSesion) {
+    const s = await this.sesion(idSesion)
+    await this.nucleo.exigirDocenteDelCurso(usr.idUsuario, s.idCurso)
+    await this.db.transaction(async (tx) => {
+      await tx.update(sesiones).set({ estado }).where(eq(sesiones.idSesion, idSesion))
+      if (estado === 'FINALIZADA') {
+        // Quien no tiene asistencia registrada queda AUSENTE.
+        const activas = await tx
+          .select({ id: matriculas.idMatricula })
+          .from(matriculas)
+          .where(and(eq(matriculas.idCurso, s.idCurso), eq(matriculas.estado, 'ACTIVA')))
+        if (activas.length) {
+          await tx
+            .insert(asistencias)
+            .ignore()
+            .values(
+              activas.map((m) => ({ idSesion, idMatricula: m.id, estado: 'AUSENTE' as const })),
+            )
+        }
+      }
+    })
+    const [dto] = await this.aSesiones([await this.sesion(idSesion)], false)
+    return dto
+  }
+
+  async grabacion(usr: UsuarioToken, idSesion: number, d: GrabacionFormInput) {
+    const s = await this.sesion(idSesion)
+    await this.nucleo.exigirDocenteDelCurso(usr.idUsuario, s.idCurso)
+    if (d.grabacionVisible && !d.urlGrabacion) {
+      throw new ErrorApi(422, 'RESTRICCION', 'No se puede marcar visible una grabación sin URL')
+    }
+    await this.db
+      .update(sesiones)
+      .set({ urlGrabacion: d.urlGrabacion || null, grabacionVisible: d.grabacionVisible })
+      .where(eq(sesiones.idSesion, idSesion))
+    const [dto] = await this.aSesiones([await this.sesion(idSesion)], false)
+    return dto
+  }
+
+  async asistenciasDe(usr: UsuarioToken, idSesion: number): Promise<Asistencia[]> {
+    const s = await this.sesion(idSesion)
+    await this.nucleo.exigirDocenteDelCurso(usr.idUsuario, s.idCurso)
+    const [mats, registradas] = await Promise.all([
+      this.db
+        .select()
+        .from(matriculas)
+        .where(eq(matriculas.idCurso, s.idCurso))
+        .orderBy(matriculas.idMatricula),
+      this.db.select().from(asistencias).where(eq(asistencias.idSesion, idSesion)),
+    ])
+    const visibles = mats.filter(
+      (m) => m.estado === 'ACTIVA' || registradas.some((a) => a.idMatricula === m.idMatricula),
+    )
+    const nombres = await this.nucleo.nombresEstudiantes(visibles.map((m) => m.idEstudiante))
+    return visibles.map((m) => ({
+      idMatricula: m.idMatricula,
+      estudiante: nombres.get(m.idEstudiante) ?? '—',
+      estado: registradas.find((a) => a.idMatricula === m.idMatricula)?.estado ?? 'AUSENTE',
+    }))
+  }
+
+  async registrarAsistencias(
+    usr: UsuarioToken,
+    idSesion: number,
+    lista: { idMatricula: number; estado: EstadoAsistencia }[],
+  ) {
+    const s = await this.sesion(idSesion)
+    await this.nucleo.exigirDocenteDelCurso(usr.idUsuario, s.idCurso)
+    if (!lista.length) return { ok: true }
+    const mats = await this.db
+      .select({ id: matriculas.idMatricula, idCurso: matriculas.idCurso })
+      .from(matriculas)
+      .where(
+        inArray(
+          matriculas.idMatricula,
+          lista.map((a) => a.idMatricula),
+        ),
+      )
+    if (lista.some((a) => mats.find((m) => m.id === a.idMatricula)?.idCurso !== s.idCurso)) {
+      throw new ErrorApi(422, 'REFERENCIA_INVALIDA', 'Matrícula de otro curso')
+    }
+    await this.db.transaction(async (tx) => {
+      for (const a of lista) {
+        await tx
+          .insert(asistencias)
+          .values({ idSesion, idMatricula: a.idMatricula, estado: a.estado })
+          .onDuplicateKeyUpdate({ set: { estado: a.estado } })
+      }
+    })
+    return { ok: true }
+  }
+
+  async misAsistencias(usr: UsuarioToken, idCurso: number) {
+    const m = await this.nucleo.matriculaDe(usr.idUsuario, idCurso)
+    return this.db.select().from(asistencias).where(eq(asistencias.idMatricula, m.idMatricula))
+  }
+}

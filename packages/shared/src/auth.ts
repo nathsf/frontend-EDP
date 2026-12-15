@@ -61,18 +61,19 @@ export const loginSchema = z.object({
 })
 export type LoginInput = z.infer<typeof loginSchema>
 
-export const registroSchema = z
-  .object({
-    nombres: z.string().trim().min(2, 'Ingresa tus nombres').max(100),
-    apellidos: z.string().trim().min(2, 'Ingresa tus apellidos').max(100),
-    correo: z.email('Correo no válido'),
-    telefono: z.string().trim().max(20).optional(),
-    idTipoDocumento: z.number().int().nullable().optional(),
-    numeroDocumento: z.string().trim().max(20).nullable().optional(),
-    razonSocial: z.string().trim().max(200).optional(),
-    password,
-    confirmarPassword: z.string(),
-  })
+const registroBase = z.object({
+  nombres: z.string().trim().min(2, 'Ingresa tus nombres').max(100),
+  apellidos: z.string().trim().min(2, 'Ingresa tus apellidos').max(100),
+  correo: z.email('Correo no válido'),
+  telefono: z.string().trim().max(20).optional(),
+  idTipoDocumento: z.number().int().nullable().optional(),
+  numeroDocumento: z.string().trim().max(20).nullable().optional(),
+  razonSocial: z.string().trim().max(200).optional(),
+  password,
+})
+
+export const registroSchema = registroBase
+  .extend({ confirmarPassword: z.string() })
   .superRefine((v, ctx) => {
     documentoRefinement(v, ctx)
     if (v.password !== v.confirmarPassword) {
@@ -84,6 +85,14 @@ export const registroSchema = z
     }
   })
 export type RegistroInput = z.infer<typeof registroSchema>
+
+/** Lo que recibe el API en POST /auth/registro (el frontend no envía confirmarPassword). */
+export const registroApiSchema = registroBase.superRefine(documentoRefinement)
+export type RegistroApiInput = z.infer<typeof registroApiSchema>
+
+/** POST /auth/restablecer: token recibido por correo y nueva contraseña. */
+export const restablecerSchema = z.object({ token: z.string().min(20), password })
+export type RestablecerInput = z.infer<typeof restablecerSchema>
 
 export const recuperarSchema = z.object({ correo: z.email('Correo no válido') })
 export type RecuperarInput = z.infer<typeof recuperarSchema>
