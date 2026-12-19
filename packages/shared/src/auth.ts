@@ -102,6 +102,42 @@ export type RegistroApiInput = z.infer<typeof registroApiSchema>
 export const restablecerSchema = z.object({ token: z.string().min(20), password })
 export type RestablecerInput = z.infer<typeof restablecerSchema>
 
+/** POST /auth/cambiar-password: el usuario conectado cambia su contraseña confirmando la actual. */
+export const cambiarPasswordApiSchema = z
+  .object({
+    passwordActual: z.string().min(1, 'Ingresa tu contraseña actual'),
+    password,
+  })
+  .refine((v) => v.password !== v.passwordActual, {
+    path: ['password'],
+    message: 'La nueva contraseña debe ser distinta de la actual',
+  })
+export type CambiarPasswordApiInput = z.infer<typeof cambiarPasswordApiSchema>
+
+export const cambiarPasswordSchema = z
+  .object({
+    passwordActual: z.string().min(1, 'Ingresa tu contraseña actual'),
+    password,
+    confirmarPassword: z.string(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.password === v.passwordActual) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['password'],
+        message: 'La nueva contraseña debe ser distinta de la actual',
+      })
+    }
+    if (v.password !== v.confirmarPassword) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['confirmarPassword'],
+        message: 'Las contraseñas no coinciden',
+      })
+    }
+  })
+export type CambiarPasswordInput = z.infer<typeof cambiarPasswordSchema>
+
 export const recuperarSchema = z.object({ correo: z.email('Correo no válido') })
 export type RecuperarInput = z.infer<typeof recuperarSchema>
 

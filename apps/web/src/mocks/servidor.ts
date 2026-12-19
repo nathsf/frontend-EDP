@@ -390,6 +390,14 @@ ruta('POST', '/auth/registro', undefined, ({ body }) => {
 ruta('POST', '/auth/recuperar', undefined, () => ({ ok: true }))
 ruta('POST', '/auth/logout', undefined, () => ({ ok: true }))
 ruta('GET', '/auth/yo', 'auth', (ctx) => yo(ctx))
+ruta('POST', '/auth/cambiar-password', 'auth', (ctx) => {
+  const usr = db.usuarios.find((x) => x.idUsuario === yo(ctx).idUsuario)!
+  if (usr.password !== ctx.body.passwordActual) {
+    throw new ErrorMock(422, 'VALIDACION', 'La contraseña actual no es correcta')
+  }
+  usr.password = ctx.body.password
+  return { ok: true }
+})
 ruta('PATCH', '/auth/perfil', 'auth', (ctx) => {
   const usr = db.usuarios.find((x) => x.idUsuario === yo(ctx).idUsuario)!
   const b = ctx.body
