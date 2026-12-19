@@ -1,7 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common'
+import { Inject, Injectable, Logger } from '@nestjs/common'
 import { randomInt, timingSafeEqual } from 'node:crypto'
 import { and, desc, eq, sql } from 'drizzle-orm'
-import { validacion } from '../common/errores'
+import { ErrorApi, validacion } from '../common/errores'
 import { ENTORNO, type Entorno } from '../config/entorno'
 import { DB, type Db, type DbOTx } from '../database/conexion'
 import { codigosVerificacion, usuarios } from '../database/schema'
@@ -17,8 +17,20 @@ export function enmascararCorreo(correo: string) {
 }
 
 /** Códigos de 6 dígitos al correo del admin para acciones sensibles (suspender, retirar). */
+const escapar = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+
+function plantillaCodigo(nombre: string, codigo: string) {
+  return `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;background:#0b0b0b;color:#fff;border:1px solid #2ec5c7">
+  <p style="margin:0 0 8px">Hola ${escapar(nombre)}:</p>
+  <p style="margin:0 0 16px">Usa este código para confirmar la acción en el aula virtual de la Escuela de Construcción Digital:</p>
+  <p style="font-size:32px;letter-spacing:8px;font-weight:bold;color:#2ec5c7;margin:0 0 16px">${codigo}</p>
+  <p style="margin:0;color:#bbb;font-size:13px">Vence en ${MINUTOS_VIGENCIA} minutos. Si no lo pediste, ignora este correo.</p>
+</div>`
+}
+
 @Injectable()
 export class VerificacionesService {
+  private readonly log = new Logger('Verificaciones')
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(ENTORNO) private readonly env: Entorno,
@@ -43,16 +55,26 @@ export class VerificacionesService {
         expira: new Date(Date.now() + MINUTOS_VIGENCIA * 60_000),
       })
     })
-    await this.correo.enviar({
-      para: u!.correo,
-      asunto: 'Código de verificación',
-      texto: `Tu código es ${codigo}. Vence en ${MINUTOS_VIGENCIA} minutos.`,
-    })
+    try {
+      await this.correo.enviar({
+        para: u!.correo,
+        asunto: `Tu código de verificación: ${codigo}`,
+        texto: `Hola ${u!.nombres}: tu código para confirmar la acción en el aula virtual es ${codigo}. Vence en ${MINUTOS_VIGENCIA} minutos. Si no lo pediste, ignora este correo.`,
+        html: plantillaCodigo(u!.nombres, codigo),
+      })
+    } catch (e) {
+      this.log.error(`No se pudo enviar el código a ${u!.correo}: ${(e as Error).message}`)
+      throw new ErrorApi(
+        503,
+        'ERROR_INTERNO',
+        'No se pudo enviar el código a tu correo. Inténtalo de nuevo en un momento.',
+      )
+    }
     return {
       enviadoA: enmascararCorreo(u!.correo),
       expiraEnMinutos: MINUTOS_VIGENCIA,
-      // Solo en desarrollo, como el API simulado, para poder probar sin correo.
-      ...(this.env.EXPONER_CODIGOS ? { codigoSimulado: codigo } : {}),
+      // Solo en desarrollo y sin SMTP, como el API simulado, para poder probar sin correo.
+      ...(this.env.EXPONER_CODIGOS && !this.correo.activo ? { codigoSimulado: codigo } : {}),
     }
   }
 

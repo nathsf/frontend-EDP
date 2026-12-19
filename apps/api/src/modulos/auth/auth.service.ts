@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common'
+import { Inject, Injectable, Logger } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
 import type {
   LoginInput,
@@ -32,6 +32,8 @@ export interface SesionEmitida extends SesionAuth {
 
 @Injectable()
 export class AuthService {
+  private readonly log = new Logger('Auth')
+
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(ENTORNO) private readonly env: Entorno,
@@ -170,11 +172,14 @@ export class AuthService {
       tokenHash: sha256(token),
       expira: new Date(Date.now() + 60 * 60_000),
     })
-    await this.correo.enviar({
-      para: u.correo,
-      asunto: 'Restablece tu contraseña',
-      texto: `Hola ${u.nombres}: para crear una nueva contraseña entra a ${this.urlFrontend()}/restablecer?token=${token} (vence en 1 hora).`,
-    })
+    // No se revela al usuario si el envío falló: la respuesta es la misma siempre.
+    await this.correo
+      .enviar({
+        para: u.correo,
+        asunto: 'Restablece tu contraseña',
+        texto: `Hola ${u.nombres}: para crear una nueva contraseña entra a ${this.urlFrontend()}/restablecer?token=${token} (vence en 1 hora).`,
+      })
+      .catch((e: Error) => this.log.error(`No se pudo enviar la recuperación: ${e.message}`))
   }
 
   async restablecer({ token, password }: RestablecerInput) {

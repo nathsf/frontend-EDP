@@ -13,6 +13,18 @@ const esquema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  /** Correo saliente. Sin SMTP_HOST los correos solo se registran en el log. */
+  SMTP_HOST: z.string().trim().optional(),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  /** true para el puerto 465 (TLS directo); con 587 se usa STARTTLS. */
+  SMTP_SEGURO: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  SMTP_USUARIO: z.string().trim().optional(),
+  SMTP_CLAVE: z.string().optional(),
+  /** Remitente visible, p. ej. "Escuela de Construcción Digital <correo@gmail.com>". */
+  CORREO_REMITENTE: z.string().trim().optional(),
   /**
    * Consulta de DNI/RUC. "auto": apiperu.pe si hay APIPERU_TOKEN, si no el padrón simulado.
    * "apiperu" exige el token; "simulado" nunca sale a internet.

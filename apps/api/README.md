@@ -41,7 +41,7 @@ src/
 └── modulos/                 # auth, catalogos (tipos de documento, RENIEC/SUNAT, programas), cursos,
                              # usuarios, matriculas, contenido, sesiones, evaluaciones, agenda,
                              # anuncios, certificados
-test/                        # e2e: api.e2e (27 escenarios) e identidad.e2e (apiperu simulado en local)
+test/                        # e2e: api.e2e, identidad.e2e (apiperu simulado) y correo.e2e (SMTP local)
 ```
 
 ## Decisiones
@@ -54,10 +54,11 @@ test/                        # e2e: api.e2e (27 escenarios) e identidad.e2e (api
 - **Evaluaciones**: el alumno nunca recibe `esCorrecta`; el servidor controla el tiempo (duración y cierre, con 1 min de gracia) y entrega solo el intento vencido.
 - **DNI y RUC (RENIEC/SUNAT)** con [apiperu.pe](https://apiperu.pe): basta poner el token en `APIPERU_TOKEN` del `.env` (nunca en el repositorio). Sin token se usa el padrón simulado. Cada respuesta se guarda en `consultas_identidad` y se reutiliza 30 días (`IDENTIDAD_CACHE_DIAS`), así un mismo documento no gasta cuota dos veces; las consultas nuevas se limitan a 15 por hora por IP porque la ruta es pública (registro). Si apiperu falla o se acaba la cuota, el API responde 503 con un mensaje para completar los datos a mano. Para probar sin gastar consultas: DNI `46789012` y RUC `20601234565` existen en el simulado (con `PROVEEDOR_IDENTIDAD=simulado`).
 - **Códigos de verificación**: 6 dígitos, guardados como hash, vencen en 10 min y se invalidan tras 5 fallos. `EXPONER_CODIGOS=true` los devuelve en la respuesta para probar sin correo (prohibido en producción).
+- **Correos por SMTP** (nodemailer): con `SMTP_HOST`, `SMTP_USUARIO` y `SMTP_CLAVE` en el `.env` los códigos llegan al correo de la cuenta y ya no se devuelven en la respuesta, aunque `EXPONER_CODIGOS` esté activo. Con Gmail: `SMTP_HOST=smtp.gmail.com`, tu Gmail en `SMTP_USUARIO` y una [contraseña de aplicación](https://myaccount.google.com/apppasswords) en `SMTP_CLAVE` (requiere verificación en dos pasos). Si el envío falla, el API responde 503. Sin `SMTP_HOST` los correos solo se escriben en el log.
 
 ## Pendiente (siguientes fases)
 
-- Envío real de correos (hoy `CorreoService` solo los registra en el log) con BullMQ + Redis.
+- Cola de correos con BullMQ + Redis (hoy se envían en la misma petición).
 - PDF del certificado generado en un job y subido a S3/R2 (`urlPdf`); hoy lo genera el navegador.
 - Subida de archivos (imágenes de anuncios, materiales) a S3/R2; hoy se guardan URLs o una data URL reducida.
 - Acceso oficial a RENIEC/SUNAT cuando la escuela lo tenga (hoy apiperu.pe, que lo reemplaza detrás de la misma interfaz `ProveedorIdentidad`).
