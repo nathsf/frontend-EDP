@@ -16,10 +16,17 @@ describe('registroSchema', () => {
     correo: 'ana@correo.pe',
     password: 'clave1234',
     confirmarPassword: 'clave1234',
+    idTipoDocumento: 1,
+    numeroDocumento: '46789012',
   }
 
-  it('acepta un registro sin documento', () => {
+  it('acepta un registro con documento', () => {
     expect(registroSchema.safeParse(base).success).toBe(true)
+  })
+
+  it('no acepta un registro sin tipo de documento', () => {
+    const r = registroSchema.safeParse({ ...base, idTipoDocumento: null })
+    expect(r.success).toBe(false)
   })
 
   it('exige tipo y número de documento juntos', () => {

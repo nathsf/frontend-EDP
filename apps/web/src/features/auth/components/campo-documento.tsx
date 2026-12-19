@@ -1,7 +1,7 @@
 import type { ConsultaDocumento } from '@escuela/shared'
 import { useQuery } from '@tanstack/react-query'
 import { BadgeCheckIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { UseFormReturn } from 'react-hook-form'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -27,13 +27,11 @@ const CONSULTABLES: Record<string, 'RENIEC' | 'SUNAT'> = {
  */
 export function CampoDocumento({
   form,
-  permitirNinguno = true,
   idTipoActual,
 }: {
   // Cada pantalla tiene más campos; aquí solo se usan los del documento.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   form: UseFormReturn<any>
-  permitirNinguno?: boolean
   /** Tipo con el que ya está registrado el usuario: se muestra aunque esté inhabilitado. */
   idTipoActual?: number | null
 }) {
@@ -69,6 +67,18 @@ export function CampoDocumento({
   }
 
   const opciones = tipos ?? []
+
+  // Siempre debe haber un tipo elegido: DNI, o el primero habilitado si DNI estuviera inhabilitado.
+  useEffect(() => {
+    if (!tipos?.length) return
+    const actual = form.getValues('idTipoDocumento') as number | null
+    const valido =
+      actual != null && (tipos.some((t) => t.idTipoDocumento === actual) || actual === idTipoActual)
+    if (!valido) {
+      const porDefecto = tipos.find((t) => t.idTipoDocumento === ID_DNI) ?? tipos[0]!
+      form.setValue('idTipoDocumento', porDefecto.idTipoDocumento)
+    }
+  }, [tipos, form, idTipoActual])
   const extra =
     idTipoActual && !opciones.some((t) => t.idTipoDocumento === idTipoActual) ? idTipoActual : null
 
@@ -92,7 +102,6 @@ export function CampoDocumento({
                 },
               })}
             >
-              {permitirNinguno && <option value="">Ninguno</option>}
               {opciones.map((t) => (
                 <option key={t.idTipoDocumento} value={t.idTipoDocumento}>
                   {t.codigo}
