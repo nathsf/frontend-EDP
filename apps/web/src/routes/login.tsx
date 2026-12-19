@@ -4,7 +4,7 @@ import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Input, PasswordInput } from '@/components/ui/input'
 import { Alert, Field } from '@/components/ui/misc'
 import { useLogin } from '@/features/auth/api'
 import { MarcoAuth } from '@/features/auth/components/marco-auth'
@@ -67,9 +67,8 @@ function Login() {
           />
         </Field>
         <Field label="Contraseña" htmlFor="password" error={errors.password?.message}>
-          <Input
+          <PasswordInput
             id="password"
-            type="password"
             autoComplete="current-password"
             aria-invalid={!!errors.password}
             {...form.register('password')}

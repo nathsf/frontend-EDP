@@ -74,7 +74,7 @@ export function CampoDocumento({
 
   return (
     <div className="grid gap-3">
-      <div className="grid gap-4 sm:grid-cols-[150px_1fr]">
+      <div className="grid gap-4 sm:grid-cols-[120px_1fr]">
         <Field
           label="Documento"
           htmlFor="tipo-doc"
@@ -112,9 +112,11 @@ export function CampoDocumento({
           error={errors.numeroDocumento?.message as string | undefined}
           hint={tipo ? `${tipo.nombre} · hasta ${tipo.longitudMaxima} caracteres` : undefined}
         >
-          <div className="flex gap-2">
+          {/* Si no hay espacio, el botón de validar baja a otra línea y el número conserva su ancho. */}
+          <div className="flex flex-wrap gap-2">
             <Input
               id="numero-doc"
+              className="min-w-44 flex-1 text-base tracking-wide"
               inputMode={fuente ? 'numeric' : 'text'}
               maxLength={tipo?.longitudMaxima ?? 20}
               {...form.register('numeroDocumento', { onChange: () => setValidado(null) })}
@@ -125,7 +127,7 @@ export function CampoDocumento({
                 variant="outline"
                 disabled={consulta.isPending}
                 onClick={validar}
-                className="shrink-0"
+                className="flex-1 sm:flex-none"
               >
                 {consulta.isPending ? 'Consultando…' : `Validar en ${fuente}`}
               </Button>

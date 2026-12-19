@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useForm } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Input, PasswordInput } from '@/components/ui/input'
 import { Alert, Field } from '@/components/ui/misc'
 import { useRegistro } from '@/features/auth/api'
 import { CampoDocumento, ID_DNI } from '@/features/auth/components/campo-documento'
@@ -41,6 +41,7 @@ function Registro() {
 
   return (
     <MarcoAuth
+      ancho
       titulo="Crear cuenta"
       descripcion="Regístrate como estudiante para matricularte en los cursos."
       pie={
@@ -71,21 +72,15 @@ function Registro() {
           error={errors.password?.message}
           hint="Mínimo 8 caracteres, con letras y números"
         >
-          <Input
-            id="password"
-            type="password"
-            autoComplete="new-password"
-            {...form.register('password')}
-          />
+          <PasswordInput id="password" autoComplete="new-password" {...form.register('password')} />
         </Field>
         <Field
           label="Repite la contraseña"
           htmlFor="confirmar"
           error={errors.confirmarPassword?.message}
         >
-          <Input
+          <PasswordInput
             id="confirmar"
-            type="password"
             autoComplete="new-password"
             {...form.register('confirmarPassword')}
           />
