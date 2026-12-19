@@ -38,6 +38,14 @@ const password = z
  * Tipo y número de documento van juntos (CHECK chk_usuario_documento).
  * La longitud exacta se valida contra tipos_documento.longitud_maxima.
  */
+/** Toda cuenta lleva tipo y número de documento (DNI por defecto en los formularios). */
+const tipoDocumentoObligatorio = z.number({ error: 'Elige el tipo de documento' }).int()
+const numeroDocumentoObligatorio = z
+  .string({ error: 'Ingresa el número de documento' })
+  .trim()
+  .min(1, 'Ingresa el número de documento')
+  .max(20)
+
 const documentoRefinement = <
   T extends { idTipoDocumento?: number | null; numeroDocumento?: string | null },
 >(
@@ -66,8 +74,8 @@ const registroBase = z.object({
   apellidos: z.string().trim().min(2, 'Ingresa tus apellidos').max(100),
   correo: z.email('Correo no válido'),
   telefono: z.string().trim().max(20).optional(),
-  idTipoDocumento: z.number().int().nullable().optional(),
-  numeroDocumento: z.string().trim().max(20).nullable().optional(),
+  idTipoDocumento: tipoDocumentoObligatorio,
+  numeroDocumento: numeroDocumentoObligatorio,
   razonSocial: z.string().trim().max(200).optional(),
   password,
 })
@@ -102,8 +110,8 @@ export const perfilSchema = z
     nombres: z.string().trim().min(2).max(100),
     apellidos: z.string().trim().min(2).max(100),
     telefono: z.string().trim().max(20).nullable().optional(),
-    idTipoDocumento: z.number().int().nullable().optional(),
-    numeroDocumento: z.string().trim().max(20).nullable().optional(),
+    idTipoDocumento: tipoDocumentoObligatorio,
+    numeroDocumento: numeroDocumentoObligatorio,
     razonSocial: z.string().trim().max(200).nullable().optional(),
   })
   .superRefine(documentoRefinement)
@@ -115,8 +123,8 @@ export const crearUsuarioSchema = z
     apellidos: z.string().trim().min(2).max(100),
     correo: z.email('Correo no válido'),
     rol: z.enum(ROLES),
-    idTipoDocumento: z.number().int().nullable().optional(),
-    numeroDocumento: z.string().trim().max(20).nullable().optional(),
+    idTipoDocumento: tipoDocumentoObligatorio,
+    numeroDocumento: numeroDocumentoObligatorio,
     razonSocial: z.string().trim().max(200).optional(),
     especialidad: z.string().trim().max(150).optional(),
     fotoUrl: z.union([z.url('URL no válida'), z.literal('')]).optional(),

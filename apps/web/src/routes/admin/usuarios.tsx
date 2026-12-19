@@ -34,7 +34,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { tiposDocumentoQuery } from '@/features/auth/api'
-import { CampoDocumento } from '@/features/auth/components/campo-documento'
+import { CampoDocumento, ID_DNI } from '@/features/auth/components/campo-documento'
 import { useCambiarEstadoUsuario, useCrearUsuario, usuariosQuery } from '@/features/usuarios/api'
 import { mensajeDeError } from '@/lib/api-client'
 import { formatoFechaHora } from '@/lib/fechas'
@@ -166,7 +166,7 @@ function DialogNuevoUsuario({ onClose }: { onClose: () => void }) {
       apellidos: '',
       correo: '',
       rol: 'DOCENTE',
-      idTipoDocumento: 1,
+      idTipoDocumento: ID_DNI,
       numeroDocumento: '',
       especialidad: '',
       razonSocial: '',
