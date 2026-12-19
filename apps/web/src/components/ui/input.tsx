@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { cn } from '@/lib/utils'
+import { EyeIcon, EyeOffIcon } from 'lucide-react'
 
 export function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
   return (
@@ -61,5 +62,32 @@ export function Checkbox({ className, ...props }: Omit<React.ComponentProps<'inp
       className={cn('size-4 rounded border-input accent-[#2ec5c7]', className)}
       {...props}
     />
+  )
+}
+
+/** Campo de contraseña con botón de ojo para mostrar u ocultar lo escrito. */
+export function PasswordInput({
+  className,
+  ...props
+}: Omit<React.ComponentProps<'input'>, 'type'>) {
+  const [visible, setVisible] = React.useState(false)
+  return (
+    <div className="relative">
+      <Input {...props} type={visible ? 'text' : 'password'} className={cn('pr-11', className)} />
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        aria-label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+        aria-pressed={visible}
+        title={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+        className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-white/50 hover:text-primary focus-visible:text-primary focus-visible:outline-none"
+      >
+        {visible ? (
+          <EyeOffIcon className="size-4" strokeWidth={1.5} />
+        ) : (
+          <EyeIcon className="size-4" strokeWidth={1.5} />
+        )}
+      </button>
+    </div>
   )
 }
