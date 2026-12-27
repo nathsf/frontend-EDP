@@ -42,6 +42,9 @@ export function CampoDocumento({
   const idTipo = form.watch('idTipoDocumento') as number | null
   const tipo = tipos?.find((t) => t.idTipoDocumento === idTipo)
   const fuente = tipo ? CONSULTABLES[tipo.codigo] : undefined
+  // Si el número cambia o se limpia, la validación anterior ya no aplica.
+  const numeroActual = String(form.watch('numeroDocumento') ?? '').trim()
+  const vigente = validado?.numero === numeroActual ? validado : null
   const esRuc = tipo?.codigo.startsWith('RUC')
 
   async function validar() {
@@ -145,12 +148,12 @@ export function CampoDocumento({
         </Field>
       </div>
 
-      {validado && (
+      {vigente && (
         <p className="flex items-center gap-2 text-sm text-success">
           <BadgeCheckIcon className="size-4" strokeWidth={1.5} />
-          {validado.fuente === 'RENIEC'
-            ? `RENIEC: ${validado.nombres} ${validado.apellidos}`
-            : `SUNAT: ${validado.razonSocial} · ${validado.estado} · ${validado.condicion}`}
+          {vigente.fuente === 'RENIEC'
+            ? `RENIEC: ${vigente.nombres} ${vigente.apellidos}`
+            : `SUNAT: ${vigente.razonSocial} · ${vigente.estado} · ${vigente.condicion}`}
         </p>
       )}
 

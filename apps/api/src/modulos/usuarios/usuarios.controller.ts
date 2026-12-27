@@ -66,12 +66,12 @@ export class UsuariosController {
   async crear(@Body(cuerpo(crearUsuarioSchema)) d: CrearUsuarioInput) {
     const correo = d.correo.trim().toLowerCase()
     const idUsuario = await this.db.transaction(async (tx) => {
+      await this.documentos.validar(d.idTipoDocumento, d.numeroDocumento, undefined, tx)
       const [existe] = await tx
         .select({ id: usuarios.idUsuario })
         .from(usuarios)
         .where(eq(usuarios.correo, correo))
       if (existe) throw duplicado('Ya existe una cuenta con ese correo')
-      await this.documentos.validar(d.idTipoDocumento, d.numeroDocumento, undefined, tx)
       const [nuevo] = await tx
         .insert(usuarios)
         .values({

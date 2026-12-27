@@ -141,6 +141,12 @@ export const ETIQUETAS: Record<string, string> = {
   JITSI: 'Jitsi Meet',
 }
 
+/** "Examen enviado", "Tarea enviada"…: concuerda con el género del tipo de evaluación. */
+export function etiquetaEnviada(tipo: TipoEvaluacion): string {
+  const femenino = tipo === 'PRACTICA' || tipo === 'TAREA'
+  return `${etiqueta(tipo)} ${femenino ? 'enviada' : 'enviado'}`
+}
+
 export function etiqueta(valor: string): string {
   return ETIQUETAS[valor] ?? valor
 }

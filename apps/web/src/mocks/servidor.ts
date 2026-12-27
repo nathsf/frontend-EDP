@@ -34,6 +34,7 @@ class ErrorMock extends Error {
     public status: number,
     public codigo: CodigoError,
     mensaje: string,
+    public detalles?: Record<string, string[]>,
   ) {
     super(mensaje)
   }
@@ -451,7 +452,8 @@ function validarDocumentoUnico(
         x.idUsuario !== excepto && x.idTipoDocumento === idTipo && x.numeroDocumento === numero,
     )
   ) {
-    throw new ErrorMock(409, 'DUPLICADO', 'Ese documento ya está registrado')
+    const mensaje = 'Ya existe un usuario con ese documento'
+    throw new ErrorMock(409, 'DUPLICADO', mensaje, { numeroDocumento: [mensaje] })
   }
 }
 
@@ -662,10 +664,10 @@ ruta('GET', '/usuarios', ['ADMIN'], ({ query }) => {
     .map((x) => usuarioPublico(x.idUsuario))
 })
 ruta('POST', '/usuarios', ['ADMIN'], ({ body }) => {
+  validarDocumentoUnico(body.idTipoDocumento, body.numeroDocumento)
   if (db.usuarios.some((x) => x.correo.toLowerCase() === String(body.correo).toLowerCase())) {
     throw new ErrorMock(409, 'DUPLICADO', 'Ya existe una cuenta con ese correo')
   }
-  validarDocumentoUnico(body.idTipoDocumento, body.numeroDocumento)
   const idUsuario = nuevoId()
   db.usuarios.push({
     idUsuario,
@@ -1517,6 +1519,11 @@ ruta('GET', '/mi-agenda', ['ESTUDIANTE', 'DOCENTE'], (ctx): EventoAgenda[] => {
       duracionMinutos: e.duracionMinutos,
       intentosPermitidos: e.intentosPermitidos,
       intentosUsados: m ? usados.length : null,
+      fechaEntrega:
+        usados
+          .flatMap((i) => i.fechaEntrega ?? [])
+          .sort()
+          .at(-1) ?? null,
       disponible:
         !!m &&
         e.estado === 'PUBLICADA' &&
@@ -1664,7 +1671,7 @@ export async function manejarPeticionMock<T>(
       guardar()
       return structuredClone(res) as T
     } catch (e) {
-      if (e instanceof ErrorMock) throw new ApiError(e.status, e.codigo, e.message)
+      if (e instanceof ErrorMock) throw new ApiError(e.status, e.codigo, e.message, e.detalles)
       throw e
     }
   }
