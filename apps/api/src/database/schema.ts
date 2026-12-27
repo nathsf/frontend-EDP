@@ -1,9 +1,8 @@
 /**
  * Esquema de la base escuela_digital (MySQL 8) en Drizzle.
  * Las migraciones SQL se generan desde aquí con `pnpm --filter @escuela/api db:generate`
- * y quedan en db/migrations. Las reglas que el modelo original ponía en triggers
- * (cupo, prerrequisitos, resultado de la matrícula, certificados, intentos) las aplica
- * el API dentro de transacciones; los CHECK y las claves únicas siguen en la base.
+ * y quedan en db/migrations. Las reglas de cupo, prerrequisitos, estados e intentos están
+ * en procedimientos almacenados (db/procedimientos.md); los certificados los emite el API.
  */
 import {
   ESTADOS_ASISTENCIA,

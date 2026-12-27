@@ -1,15 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common'
 import type { AsignarDocentesInput, CursoFormInput, NivelCurso } from '@escuela/shared'
-import { and, count, eq, inArray, like, ne, or } from 'drizzle-orm'
+import { and, eq, inArray, like, ne, or } from 'drizzle-orm'
 import { duplicado, ErrorApi, reglaNegocio, validacion } from '../../common/errores'
 import { DB, type Db } from '../../database/conexion'
+import { cancelarCurso, publicarCurso } from '../../database/procedimientos'
 import {
   cursoDocentes,
   cursoPrerrequisitos,
   cursos,
   docentes,
-  lecciones,
-  modulos,
   programas,
 } from '../../database/schema'
 import { NucleoService } from '../../nucleo/nucleo.service'
@@ -116,36 +115,12 @@ export class CursosService {
   }
 
   async publicar(idCurso: number) {
-    const c = await this.nucleo.cursoPorId(idCurso)
-    if (c.estado !== 'BORRADOR') throw reglaNegocio('Solo se publica un curso en borrador')
-    const faltas: string[] = []
-    const [resp] = await this.db
-      .select({ n: count() })
-      .from(cursoDocentes)
-      .where(and(eq(cursoDocentes.idCurso, idCurso), eq(cursoDocentes.esResponsable, true)))
-    if (!resp?.n) faltas.push('un docente responsable')
-    const [mods] = await this.db
-      .select({ n: count() })
-      .from(modulos)
-      .where(eq(modulos.idCurso, idCurso))
-    if (!mods?.n) faltas.push('al menos un módulo')
-    const [lecs] = await this.db
-      .select({ n: count() })
-      .from(lecciones)
-      .innerJoin(modulos, eq(modulos.idModulo, lecciones.idModulo))
-      .where(eq(modulos.idCurso, idCurso))
-    if (!lecs?.n) faltas.push('al menos una lección')
-    if (faltas.length) throw reglaNegocio(`Para publicar falta: ${faltas.join(', ')}`)
-    await this.db.update(cursos).set({ estado: 'PUBLICADO' }).where(eq(cursos.idCurso, idCurso))
+    await this.db.transaction((tx) => publicarCurso(tx, idCurso))
     return this.nucleo.aCurso(await this.nucleo.cursoPorId(idCurso))
   }
 
   async cancelar(idCurso: number) {
-    const c = await this.nucleo.cursoPorId(idCurso)
-    if (c.estado === 'FINALIZADO' || c.estado === 'CANCELADO') {
-      throw reglaNegocio('El curso ya terminó')
-    }
-    await this.db.update(cursos).set({ estado: 'CANCELADO' }).where(eq(cursos.idCurso, idCurso))
+    await this.db.transaction((tx) => cancelarCurso(tx, idCurso))
     return this.nucleo.aCurso(await this.nucleo.cursoPorId(idCurso))
   }
 
