@@ -72,9 +72,10 @@ function InicioDocente() {
                     {c.matriculasActivas} estudiantes · {formatoFecha(c.fechaInicio + 'T17:00:00Z')}{' '}
                     al {formatoFecha(c.fechaFin + 'T17:00:00Z')}
                   </p>
-                  {c.docentes.find((d) => d.idUsuario === usuario?.idUsuario)?.esResponsable && (
-                    <p className="mt-2 text-xs text-primary">Eres el docente responsable</p>
-                  )}
+                  {c.docentes.length > 1 &&
+                    c.docentes.find((d) => d.idUsuario === usuario?.idUsuario)?.esResponsable && (
+                      <p className="mt-2 text-xs text-primary">Eres el docente responsable</p>
+                    )}
                 </Link>
               ))}
             </div>

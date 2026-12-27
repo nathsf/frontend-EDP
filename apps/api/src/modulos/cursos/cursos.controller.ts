@@ -1,9 +1,9 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common'
 import {
-  asignarDocentesSchema,
+  asignarDocenteSchema,
   cursoFormSchema,
   cursoSegunRol,
-  type AsignarDocentesInput,
+  type AsignarDocenteInput,
   type CursoFormInput,
 } from '@escuela/shared'
 import { z } from 'zod'
@@ -90,12 +90,12 @@ export class CursosController {
   }
 
   @Roles('ADMIN')
-  @Put('cursos/:id/docentes')
-  docentes(
+  @Put('cursos/:id/docente')
+  docente(
     @Param('id', IdPipe) id: number,
-    @Body(cuerpo(asignarDocentesSchema)) d: AsignarDocentesInput,
+    @Body(cuerpo(asignarDocenteSchema)) d: AsignarDocenteInput,
   ) {
-    return this.cursos.asignarDocentes(id, d)
+    return this.cursos.asignarDocente(id, d)
   }
 
   @Roles('ADMIN')
