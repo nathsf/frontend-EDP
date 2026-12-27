@@ -35,13 +35,14 @@ Sin esa variable se omiten. En GitHub Actions corren con un MySQL 8.4 de servici
 src/
 ├── main.ts, aplicacion.ts   # prefijo /api/v1, CORS con cookies, filtro de errores
 ├── config/                  # variables de entorno validadas con Zod
-├── database/                # schema.ts (Drizzle), conexión, migrar.ts, semilla.ts
+├── database/                # schema.ts (Drizzle), procedimientos.ts, conexión, migrar.ts, semilla.ts
 ├── common/                  # @Publico, @Roles, @UsuarioActual, ZodPipe, errores { codigo, mensaje }
 ├── nucleo/                  # acceso a cursos, armado de respuestas, documentos, códigos, correo
 └── modulos/                 # auth, catalogos (tipos de documento, RENIEC/SUNAT, programas), cursos,
                              # usuarios, matriculas, contenido, sesiones, evaluaciones, agenda,
-                             # anuncios, certificados
-test/                        # e2e: api.e2e, identidad.e2e (apiperu simulado) y correo.e2e (SMTP local)
+                             # anuncios, certificados, pagos
+test/                        # e2e: api.e2e, identidad.e2e (apiperu simulado), correo.e2e (SMTP local),
+                             # procedimientos.e2e y pagos.e2e
 ```
 
 ## Decisiones
@@ -50,9 +51,10 @@ test/                        # e2e: api.e2e, identidad.e2e (apiperu simulado) y 
 - **Roles y estado se leen de la base en cada petición**: bloquear una cuenta la saca de inmediato.
 - **Validación**: los mismos esquemas Zod de `@escuela/shared` que usa el frontend.
 - **Errores**: siempre `{ codigo, mensaje, detalles? }`; los errores de MySQL (1062, 1452, 3819…) se traducen en el filtro global.
-- **Reglas de los triggers en el API**, dentro de transacciones: el cupo se valida con `SELECT … FOR UPDATE` sobre el curso (probado con matrículas simultáneas) y los intentos bloquean la matrícula.
+- **Reglas de matrícula, cupo, estados e intentos en procedimientos almacenados** ([guía](../../db/procedimientos.md)): el API abre la transacción, los llama desde `database/procedimientos.ts` y traduce sus errores. El cupo bloquea la fila del curso (probado con matrículas simultáneas) y los intentos bloquean la matrícula.
 - **Evaluaciones**: el alumno nunca recibe `esCorrecta`; el servidor controla el tiempo (duración y cierre, con 1 min de gracia) y entrega solo el intento vencido.
 - **DNI y RUC (RENIEC/SUNAT)** con [apiperu.pe](https://apiperu.pe): basta poner el token en `APIPERU_TOKEN` del `.env` (nunca en el repositorio). Sin token se usa el padrón simulado. Cada respuesta se guarda en `consultas_identidad` y se reutiliza 30 días (`IDENTIDAD_CACHE_DIAS`), así un mismo documento no gasta cuota dos veces; las consultas nuevas se limitan a 15 por hora por IP porque la ruta es pública (registro). Si apiperu falla o se acaba la cuota, el API responde 503 con un mensaje para completar los datos a mano. Para probar sin gastar consultas: DNI `46789012` y RUC `20601234565` existen en el simulado (con `PROVEEDOR_IDENTIDAD=simulado`).
+- **Pagos de especialidades** (`modulos/pagos`): cada programa tiene un plan (matrícula, precio, número de cuotas) y cada estudiante un cronograma con vencimientos mensuales. Los montos se congelan al generarlo. El estado de una cuota (pendiente, en revisión, pagada, vencida) no se guarda: se calcula con sus pagos y la fecha de Lima (`packages/shared/src/pagos.ts`). El estudiante informa su pago y el administrador lo verifica o lo rechaza con un motivo. Un atraso no bloquea el acceso a los cursos.
 - **Códigos de verificación**: 6 dígitos, guardados como hash, vencen en 10 min y se invalidan tras 5 fallos. `EXPONER_CODIGOS=true` los devuelve en la respuesta para probar sin correo (prohibido en producción).
 - **Correos por SMTP** (nodemailer): con `SMTP_HOST`, `SMTP_USUARIO` y `SMTP_CLAVE` en el `.env` los códigos llegan al correo de la cuenta y ya no se devuelven en la respuesta, aunque `EXPONER_CODIGOS` esté activo. Con Gmail: `SMTP_HOST=smtp.gmail.com`, tu Gmail en `SMTP_USUARIO` y una [contraseña de aplicación](https://myaccount.google.com/apppasswords) en `SMTP_CLAVE` (requiere verificación en dos pasos). Si el envío falla, el API responde 503. Sin `SMTP_HOST` los correos solo se escriben en el log.
 

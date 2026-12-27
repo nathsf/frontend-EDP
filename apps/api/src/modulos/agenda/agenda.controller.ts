@@ -3,7 +3,7 @@ import type { EventoAgenda } from '@escuela/shared'
 import { and, eq, gte, inArray, isNull, lt, ne } from 'drizzle-orm'
 import { Roles, UsuarioActual, type UsuarioToken } from '../../common/decoradores'
 import { validacion } from '../../common/errores'
-import { iso } from '../../common/fechas'
+import { iso, isoONulo } from '../../common/fechas'
 import { DB, type Db } from '../../database/conexion'
 import {
   cursos,
@@ -139,6 +139,7 @@ export class AgendaController {
       const mios = m
         ? usados.filter((i) => i.idEvaluacion === e.idEvaluacion && i.idMatricula === m.idMatricula)
         : []
+      const entregas = mios.flatMap((i) => i.fechaEntrega?.getTime() ?? [])
       const enCurso = mios.some((i) => i.estado === 'EN_CURSO')
       eventos.push({
         tipo: 'EVALUACION',
@@ -154,6 +155,7 @@ export class AgendaController {
         duracionMinutos: e.duracionMinutos,
         intentosPermitidos: e.intentosPermitidos,
         intentosUsados: m ? mios.length : null,
+        fechaEntrega: isoONulo(entregas.length ? new Date(Math.max(...entregas)) : null),
         disponible:
           !!m &&
           e.estado === 'PUBLICADA' &&

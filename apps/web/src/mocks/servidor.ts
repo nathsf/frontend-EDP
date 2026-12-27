@@ -8,20 +8,27 @@ import {
   type Asistencia,
   type Certificado,
   type CodigoError,
+  type Cronograma,
   type Curso,
   type Evaluacion,
   type EventoAgenda,
+  type GuardarAsistenciasInput,
   type Intento,
   type Matricula,
   type Modulo,
+  type RegistroAsistencia,
   type RespuestaPorCalificar,
   type Rol,
   type Sesion,
   type Usuario,
   TRANSICIONES_MATRICULA,
+  armarCronograma,
   cursoSegunRol,
   esDniValido,
   esRucValido,
+  exigeOperacion,
+  planificarCuotas,
+  puedePasarLista,
   validarPuntajes,
 } from '@escuela/shared'
 import { ApiError } from '@/lib/api-error'
@@ -35,6 +42,7 @@ class ErrorMock extends Error {
     public status: number,
     public codigo: CodigoError,
     mensaje: string,
+    public detalles?: Record<string, string[]>,
   ) {
     super(mensaje)
   }
@@ -45,7 +53,8 @@ let db: Db = cargar()
 function cargar(): Db {
   try {
     const guardado = globalThis.localStorage?.getItem(CLAVE_STORAGE)
-    if (guardado) return JSON.parse(guardado) as Db
+    // Las tablas agregadas después de guardar toman sus datos iniciales.
+    if (guardado) return { ...crearDbInicial(), ...(JSON.parse(guardado) as Db) }
   } catch {
     /* sin almacenamiento */
   }
@@ -455,7 +464,8 @@ function validarDocumentoUnico(
         x.idUsuario !== excepto && x.idTipoDocumento === idTipo && x.numeroDocumento === numero,
     )
   ) {
-    throw new ErrorMock(409, 'DUPLICADO', 'Ese documento ya está registrado')
+    const mensaje = 'Ya existe un usuario con ese documento'
+    throw new ErrorMock(409, 'DUPLICADO', mensaje, { numeroDocumento: [mensaje] })
   }
 }
 
@@ -542,6 +552,10 @@ ruta('DELETE', '/programas/:id', ['ADMIN'], ({ params }) => {
   if (db.cursos.some((c) => c.idPrograma === id)) {
     throw new ErrorMock(409, 'REGLA_NEGOCIO', 'Primero mueve los cursos de este programa a otro')
   }
+  if (db.cronogramas.some((c) => c.idPrograma === id)) {
+    throw new ErrorMock(409, 'REGLA_NEGOCIO', 'La especialidad tiene cronogramas de pago')
+  }
+  db.planesPago = db.planesPago.filter((p) => p.idPrograma !== id)
   db.programas = db.programas.filter((p) => p.idPrograma !== id)
   return { ok: true }
 })
@@ -667,10 +681,10 @@ ruta('GET', '/usuarios', ['ADMIN'], ({ query }) => {
     .map((x) => usuarioPublico(x.idUsuario))
 })
 ruta('POST', '/usuarios', ['ADMIN'], ({ body }) => {
+  validarDocumentoUnico(body.idTipoDocumento, body.numeroDocumento)
   if (db.usuarios.some((x) => x.correo.toLowerCase() === String(body.correo).toLowerCase())) {
     throw new ErrorMock(409, 'DUPLICADO', 'Ya existe una cuenta con ese correo')
   }
-  validarDocumentoUnico(body.idTipoDocumento, body.numeroDocumento)
   const idUsuario = nuevoId()
   db.usuarios.push({
     idUsuario,
@@ -1177,24 +1191,45 @@ ruta('GET', '/sesiones/:id/asistencias', ['DOCENTE'], (ctx): Asistencia[] => {
     .filter(
       (m) =>
         m.idCurso === s.idCurso &&
-        (m.estado === 'ACTIVA' || db.asistencias.some((a) => a.idMatricula === m.idMatricula)),
+        (m.estado === 'ACTIVA' ||
+          db.asistencias.some((a) => a.idSesion === s.idSesion && a.idMatricula === m.idMatricula)),
     )
     .map((m) => ({
       idMatricula: m.idMatricula,
       estudiante: nombreEstudiante(m.idEstudiante),
       estado:
         db.asistencias.find((a) => a.idSesion === s.idSesion && a.idMatricula === m.idMatricula)
-          ?.estado ?? 'AUSENTE',
+          ?.estado ?? null,
     }))
 })
 ruta('PUT', '/sesiones/:id/asistencias', ['DOCENTE'], (ctx) => {
   const s = db.sesiones.find((x) => x.idSesion === num(ctx.params.id))
   if (!s) throw new ErrorMock(404, 'NO_ENCONTRADO', 'Sesión no encontrada')
   exigirDocenteDelCurso(yo(ctx).idUsuario, s.idCurso)
-  for (const a of ctx.body.asistencias as { idMatricula: number; estado: Asistencia['estado'] }[]) {
+  if (!puedePasarLista(s))
+    throw new ErrorMock(
+      409,
+      'REGLA_NEGOCIO',
+      s.estado === 'CANCELADA'
+        ? 'La clase fue cancelada: no lleva asistencia'
+        : 'Podrás pasar lista cuando empiece la clase',
+    )
+  const lista = (ctx.body as GuardarAsistenciasInput).asistencias
+  for (const a of lista) {
     const m = db.matriculas.find((x) => x.idMatricula === a.idMatricula)
     if (!m || m.idCurso !== s.idCurso)
       throw new ErrorMock(422, 'REFERENCIA_INVALIDA', 'Matrícula de otro curso')
+    if (
+      m.estado !== 'ACTIVA' &&
+      !db.asistencias.some((x) => x.idSesion === s.idSesion && x.idMatricula === a.idMatricula)
+    )
+      throw new ErrorMock(
+        409,
+        'REGLA_NEGOCIO',
+        'Hay estudiantes sin matrícula activa. Actualiza la lista.',
+      )
+  }
+  for (const a of lista) {
     const previa = db.asistencias.find(
       (x) => x.idSesion === s.idSesion && x.idMatricula === a.idMatricula,
     )
@@ -1202,6 +1237,44 @@ ruta('PUT', '/sesiones/:id/asistencias', ['DOCENTE'], (ctx) => {
     else db.asistencias.push({ idSesion: s.idSesion, idMatricula: a.idMatricula, estado: a.estado })
   }
   return { ok: true }
+})
+ruta('GET', '/cursos/:id/asistencias', ['DOCENTE'], (ctx): RegistroAsistencia => {
+  const id = num(ctx.params.id)
+  cursoPorId(id)
+  exigirDocenteDelCurso(yo(ctx).idUsuario, id)
+  const dictadas = db.sesiones
+    .filter((s) => s.idCurso === id && puedePasarLista(s))
+    .sort((a, b) => a.fechaInicio.localeCompare(b.fechaInicio))
+  const marcas = db.asistencias.filter((a) => dictadas.some((s) => s.idSesion === a.idSesion))
+  const mats = db.matriculas.filter((m) => m.idCurso === id)
+  return {
+    sesiones: dictadas.map((s) => ({
+      idSesion: s.idSesion,
+      titulo: s.titulo,
+      fechaInicio: s.fechaInicio,
+      fechaFin: s.fechaFin,
+      estado: s.estado,
+      sinMarcar:
+        s.estado === 'FINALIZADA'
+          ? 0
+          : mats.filter(
+              (m) =>
+                m.estado === 'ACTIVA' &&
+                !marcas.some((a) => a.idSesion === s.idSesion && a.idMatricula === m.idMatricula),
+            ).length,
+    })),
+    estudiantes: mats
+      .filter((m) => m.estado === 'ACTIVA' || marcas.some((a) => a.idMatricula === m.idMatricula))
+      .map((m) => ({
+        idMatricula: m.idMatricula,
+        estudiante: nombreEstudiante(m.idEstudiante),
+        estadoMatricula: m.estado,
+        marcas: marcas
+          .filter((a) => a.idMatricula === m.idMatricula)
+          .map(({ idSesion, estado }) => ({ idSesion, estado })),
+      }))
+      .sort((a, b) => a.estudiante.localeCompare(b.estudiante, 'es')),
+  }
 })
 ruta('GET', '/mis-asistencias/:idCurso', ['ESTUDIANTE'], (ctx) => {
   const m = matriculaActivaDe(yo(ctx).idUsuario, num(ctx.params.idCurso))
@@ -1522,6 +1595,11 @@ ruta('GET', '/mi-agenda', ['ESTUDIANTE', 'DOCENTE'], (ctx): EventoAgenda[] => {
       duracionMinutos: e.duracionMinutos,
       intentosPermitidos: e.intentosPermitidos,
       intentosUsados: m ? usados.length : null,
+      fechaEntrega:
+        usados
+          .flatMap((i) => i.fechaEntrega ?? [])
+          .sort()
+          .at(-1) ?? null,
       disponible:
         !!m &&
         e.estado === 'PUBLICADA' &&
@@ -1626,6 +1704,189 @@ ruta('POST', '/cursos/:id/anuncios', ['DOCENTE', 'ADMIN'], (ctx) => {
   return aAnuncio(a)
 })
 
+// ---- pagos de especialidades ----
+function aCronograma(c: Db['cronogramas'][number]): Cronograma {
+  return armarCronograma(
+    {
+      idCronograma: c.idCronograma,
+      programa: {
+        idPrograma: c.idPrograma,
+        nombre: db.programas.find((p) => p.idPrograma === c.idPrograma)?.nombre ?? '—',
+      },
+      idEstudiante: c.idEstudiante,
+      estudiante: nombreEstudiante(c.idEstudiante),
+      estado: c.estado,
+      fechaCreacion: c.fechaCreacion,
+    },
+    db.cuotas
+      .filter((q) => q.idCronograma === c.idCronograma)
+      .map(({ idCronograma: _c, ...q }) => ({
+        ...q,
+        pagos: db.pagos
+          .filter((p) => p.idCuota === q.idCuota)
+          .map(
+            ({ comprobanteUrl, registradoPor: _r, revisadoPor: _v, fechaRevision: _f, ...p }) => ({
+              ...p,
+              tieneComprobante: !!comprobanteUrl,
+            }),
+          ),
+      })),
+  )
+}
+function cuotaVigente(idCuota: number) {
+  const cuota = db.cuotas.find((x) => x.idCuota === idCuota)
+  if (!cuota) throw new ErrorMock(404, 'NO_ENCONTRADO', 'Cuota no encontrada')
+  const cronograma = db.cronogramas.find((x) => x.idCronograma === cuota.idCronograma)!
+  if (cronograma.estado === 'ANULADO')
+    throw new ErrorMock(409, 'REGLA_NEGOCIO', 'El cronograma está anulado')
+  const activo = db.pagos.find((p) => p.idCuota === idCuota && p.estado !== 'RECHAZADO')
+  return { cuota, cronograma, activo }
+}
+ruta('GET', '/admin/planes-pago', ['ADMIN'], () => db.planesPago)
+ruta('PUT', '/programas/:id/plan-pago', ['ADMIN'], ({ params, body }) => {
+  const idPrograma = num(params.id)
+  if (!db.programas.some((p) => p.idPrograma === idPrograma))
+    throw new ErrorMock(404, 'NO_ENCONTRADO', 'Especialidad no encontrada')
+  const plan = {
+    idPrograma,
+    montoMatricula: body.montoMatricula,
+    precio: body.precio,
+    numeroCuotas: body.numeroCuotas,
+  }
+  db.planesPago = [...db.planesPago.filter((p) => p.idPrograma !== idPrograma), plan]
+  return plan
+})
+ruta('POST', '/programas/:id/cronogramas', ['ADMIN'], ({ params, body }) => {
+  const idPrograma = num(params.id)
+  const plan = db.planesPago.find((p) => p.idPrograma === idPrograma)
+  if (!plan)
+    throw new ErrorMock(409, 'REGLA_NEGOCIO', 'Primero define el plan de pagos de la especialidad')
+  return [...new Set(body.idsEstudiantes as number[])].map((idEstudiante) => {
+    const estudiante = nombreEstudiante(idEstudiante)
+    if (!db.estudiantes.some((e) => e.idEstudiante === idEstudiante))
+      return { idEstudiante, estudiante, ok: false, mensaje: 'Estudiante no encontrado' }
+    if (
+      db.cronogramas.some(
+        (c) =>
+          c.idPrograma === idPrograma && c.idEstudiante === idEstudiante && c.estado === 'VIGENTE',
+      )
+    )
+      return {
+        idEstudiante,
+        estudiante,
+        ok: false,
+        mensaje: 'Ya tiene un cronograma vigente en esta especialidad',
+      }
+    const idCronograma = nuevoId()
+    db.cronogramas.push({
+      idCronograma,
+      idPrograma,
+      idEstudiante,
+      estado: 'VIGENTE',
+      fechaCreacion: ahoraIso(),
+    })
+    for (const c of planificarCuotas(plan, body.primerVencimiento))
+      db.cuotas.push({ idCuota: nuevoId(), idCronograma, ...c })
+    return { idEstudiante, estudiante, ok: true, mensaje: 'Cronograma generado' }
+  })
+})
+ruta('GET', '/cronogramas', ['ADMIN'], () =>
+  [...db.cronogramas].sort((a, b) => b.idCronograma - a.idCronograma).map(aCronograma),
+)
+ruta('GET', '/mis-cronogramas', ['ESTUDIANTE'], (ctx) => {
+  const est = estudianteDe(yo(ctx).idUsuario)
+  return db.cronogramas
+    .filter((c) => c.idEstudiante === est?.idEstudiante)
+    .sort((a, b) => b.idCronograma - a.idCronograma)
+    .map(aCronograma)
+})
+ruta('POST', '/cronogramas/:id/anular', ['ADMIN'], ({ params }) => {
+  const c = db.cronogramas.find((x) => x.idCronograma === num(params.id))
+  if (!c) throw new ErrorMock(404, 'NO_ENCONTRADO', 'Cronograma no encontrado')
+  if (c.estado === 'ANULADO')
+    throw new ErrorMock(409, 'REGLA_NEGOCIO', 'El cronograma ya está anulado')
+  if (aCronograma(c).cuotas.some((q) => q.estado === 'EN_REVISION'))
+    throw new ErrorMock(
+      409,
+      'REGLA_NEGOCIO',
+      'Primero revisa los pagos por verificar del cronograma',
+    )
+  c.estado = 'ANULADO'
+  return aCronograma(c)
+})
+ruta('PATCH', '/cuotas/:id', ['ADMIN'], ({ params, body }) => {
+  const { cuota, cronograma, activo } = cuotaVigente(num(params.id))
+  if (activo) throw new ErrorMock(409, 'REGLA_NEGOCIO', 'La cuota ya tiene un pago registrado')
+  cuota.fechaVencimiento = body.fechaVencimiento
+  return aCronograma(cronograma)
+})
+ruta('POST', '/cuotas/:id/pagos', ['ADMIN', 'ESTUDIANTE'], (ctx) => {
+  const { cuota, cronograma, activo } = cuotaVigente(num(ctx.params.id))
+  const usr = yo(ctx)
+  const esAdmin = usr.roles.includes('ADMIN')
+  if (!esAdmin && cronograma.idEstudiante !== estudianteDe(usr.idUsuario)?.idEstudiante)
+    throw new ErrorMock(404, 'NO_ENCONTRADO', 'Cuota no encontrada')
+  if (activo)
+    throw new ErrorMock(
+      409,
+      'REGLA_NEGOCIO',
+      activo.estado === 'VERIFICADO'
+        ? 'La cuota ya está pagada'
+        : 'La cuota ya tiene un pago por verificar',
+    )
+  const { medio, fechaPago, comprobanteUrl } = ctx.body
+  const numeroOperacion = ctx.body.numeroOperacion || null
+  if (
+    numeroOperacion &&
+    exigeOperacion(medio) &&
+    db.pagos.some(
+      (p) => p.medio === medio && p.numeroOperacion === numeroOperacion && p.estado !== 'RECHAZADO',
+    )
+  )
+    throw new ErrorMock(409, 'DUPLICADO', 'Ese número de operación ya se usó en otro pago')
+  db.pagos.push({
+    idPago: nuevoId(),
+    idCuota: cuota.idCuota,
+    monto: cuota.monto,
+    medio,
+    numeroOperacion,
+    fechaPago,
+    comprobanteUrl: comprobanteUrl ?? null,
+    estado: esAdmin ? 'VERIFICADO' : 'POR_VERIFICAR',
+    observacion: null,
+    registradoPor: usr.idUsuario,
+    fechaRegistro: ahoraIso(),
+    revisadoPor: esAdmin ? usr.idUsuario : null,
+    fechaRevision: esAdmin ? ahoraIso() : null,
+  })
+  return aCronograma(cronograma)
+})
+ruta('POST', '/pagos/:id/revisar', ['ADMIN'], (ctx) => {
+  const p = db.pagos.find((x) => x.idPago === num(ctx.params.id))
+  if (!p) throw new ErrorMock(404, 'NO_ENCONTRADO', 'Pago no encontrado')
+  const { cronograma } = cuotaVigente(p.idCuota)
+  if (p.estado === 'RECHAZADO')
+    throw new ErrorMock(409, 'REGLA_NEGOCIO', 'El pago ya fue rechazado')
+  if (p.estado === 'VERIFICADO' && ctx.body.aprobado)
+    throw new ErrorMock(409, 'REGLA_NEGOCIO', 'El pago ya fue verificado')
+  p.estado = ctx.body.aprobado ? 'VERIFICADO' : 'RECHAZADO'
+  p.observacion = ctx.body.observacion || null
+  p.revisadoPor = yo(ctx).idUsuario
+  p.fechaRevision = ahoraIso()
+  return aCronograma(cronograma)
+})
+ruta('GET', '/pagos/:id/comprobante', ['ADMIN', 'ESTUDIANTE'], (ctx) => {
+  const p = db.pagos.find((x) => x.idPago === num(ctx.params.id))
+  const cuota = db.cuotas.find((x) => x.idCuota === p?.idCuota)
+  const c = db.cronogramas.find((x) => x.idCronograma === cuota?.idCronograma)
+  const propio =
+    yo(ctx).roles.includes('ADMIN') ||
+    estudianteDe(yo(ctx).idUsuario)?.idEstudiante === c?.idEstudiante
+  if (!p?.comprobanteUrl || !propio)
+    throw new ErrorMock(404, 'NO_ENCONTRADO', 'El pago no tiene comprobante')
+  return { url: p.comprobanteUrl }
+})
+
 // ---- docente ----
 ruta('GET', '/mis-cursos-docente', ['DOCENTE'], (ctx) => {
   const doc = docenteDe(yo(ctx).idUsuario)
@@ -1669,7 +1930,7 @@ export async function manejarPeticionMock<T>(
       guardar()
       return structuredClone(res) as T
     } catch (e) {
-      if (e instanceof ErrorMock) throw new ApiError(e.status, e.codigo, e.message)
+      if (e instanceof ErrorMock) throw new ApiError(e.status, e.codigo, e.message, e.detalles)
       throw e
     }
   }

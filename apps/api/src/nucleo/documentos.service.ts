@@ -53,6 +53,6 @@ export class DocumentosService {
           excepto ? ne(usuarios.idUsuario, excepto) : undefined,
         ),
       )
-    if (otro) throw duplicado('Ese documento ya está registrado')
+    if (otro) throw duplicado('Ya existe un usuario con ese documento', 'numeroDocumento')
   }
 }

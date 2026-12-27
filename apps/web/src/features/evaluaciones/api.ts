@@ -52,6 +52,7 @@ export function useConstructorEvaluaciones(idCurso: number) {
   const actualizar = (ev: Evaluacion) => {
     qc.setQueryData(evaluacionQuery(ev.idEvaluacion).queryKey, ev)
     qc.invalidateQueries({ queryKey: ['evaluaciones', 'curso', idCurso] })
+    qc.invalidateQueries({ queryKey: ['agenda'] })
   }
   return {
     crear: useMutation({
@@ -88,11 +89,16 @@ export function useConstructorEvaluaciones(idCurso: number) {
 
 export function useRendicion() {
   const qc = useQueryClient()
+  // El calendario muestra los intentos usados y el check de enviado.
+  const actualizar = () => {
+    qc.invalidateQueries({ queryKey: ['intentos'] })
+    qc.invalidateQueries({ queryKey: ['agenda'] })
+  }
   return {
     iniciar: useMutation({
       mutationFn: (idEvaluacion: number) =>
         http.post<Intento>(`/evaluaciones/${idEvaluacion}/intentos`),
-      onSuccess: () => qc.invalidateQueries({ queryKey: ['intentos'] }),
+      onSuccess: actualizar,
     }),
     responder: useMutation({
       mutationFn: ({
@@ -104,7 +110,7 @@ export function useRendicion() {
     }),
     entregar: useMutation({
       mutationFn: (idIntento: number) => http.post<Intento>(`/intentos/${idIntento}/entregar`),
-      onSuccess: () => qc.invalidateQueries({ queryKey: ['intentos'] }),
+      onSuccess: actualizar,
     }),
   }
 }
@@ -114,6 +120,9 @@ export function useCalificar() {
   return useMutation({
     mutationFn: ({ idRespuesta, ...d }: CalificarRespuestaInput & { idRespuesta: number }) =>
       http.patch<Intento>(`/respuestas/${idRespuesta}/calificacion`, d),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['por-calificar'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['por-calificar'] })
+      qc.invalidateQueries({ queryKey: ['agenda'] })
+    },
   })
 }

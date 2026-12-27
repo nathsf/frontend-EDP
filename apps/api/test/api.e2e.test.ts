@@ -149,7 +149,8 @@ describe.skipIf(!URL_PRUEBAS)('API /api/v1 (MySQL)', () => {
       const dupDoc = await api('post', '/auth/registro').send({ ...base, correo: 'otro@correo.pe' })
       expect(dupDoc.body).toMatchObject({
         codigo: 'DUPLICADO',
-        mensaje: 'Ese documento ya está registrado',
+        mensaje: 'Ya existe un usuario con ese documento',
+        detalles: { numeroDocumento: ['Ya existe un usuario con ese documento'] },
       })
       const dniMalo = await api('post', '/auth/registro').send({
         ...base,
@@ -164,6 +165,59 @@ describe.skipIf(!URL_PRUEBAS)('API /api/v1 (MySQL)', () => {
       const r = await api('get', '/admin/cursos', 'ana')
       expect(r.status).toBe(403)
       expect(r.body.codigo).toBe('SIN_PERMISO')
+    })
+  })
+
+  describe('asistencias', () => {
+    it('el docente pasa lista y ve el registro del curso', async () => {
+      type Fila = { idMatricula: number; estado: string | null }
+      const futura = await api('put', '/sesiones/4/asistencias', 'docente').send({
+        asistencias: [{ idMatricula: 4, estado: 'PRESENTE' }],
+      })
+      expect(futura.status).toBe(409)
+      expect(futura.body.mensaje).toBe('Podrás pasar lista cuando empiece la clase')
+
+      // Una clase nueva que ya empezó, aunque el docente no la haya iniciado.
+      const nueva = await api('post', '/cursos/2/sesiones', 'docente').send({
+        titulo: 'Clase de repaso',
+        plataforma: 'JITSI',
+        enlace: 'https://meet.jit.si/repaso',
+        fechaInicio: new Date(Date.now() - 3_600_000).toISOString(),
+        fechaFin: new Date(Date.now() + 3_600_000).toISOString(),
+      })
+      const id = nueva.body.idSesion as number
+      const ruta = `/sesiones/${id}/asistencias`
+      const antes = await api('get', ruta, 'docente')
+      const activos = (antes.body as Fila[]).length
+      expect(activos).toBeGreaterThanOrEqual(2)
+      expect((antes.body as Fila[]).every((a) => a.estado === null)).toBe(true)
+
+      const marcar = (idMatricula: number, estado: string, quien = 'docente') =>
+        api('put', ruta, quien).send({ asistencias: [{ idMatricula, estado }] })
+      expect((await marcar(4, 'TARDANZA')).status).toBe(200)
+      expect((await marcar(1, 'PRESENTE')).status).toBe(422) // matrícula de otro curso
+      expect((await marcar(4, 'PRESENTE', 'ana')).status).toBe(403)
+
+      const buscar = (r: { body: { sesiones: { idSesion: number }[] } }) =>
+        r.body.sesiones.find((s) => s.idSesion === id)
+      const parcial = await api('get', '/cursos/2/asistencias', 'docente')
+      expect(parcial.status).toBe(200)
+      expect(buscar(parcial)).toMatchObject({ sinMarcar: activos - 1 })
+      expect(parcial.body.sesiones.some((s: { idSesion: number }) => s.idSesion === 4)).toBe(false)
+
+      // Al finalizar, los que faltan quedan ausentes y no se pisa lo ya marcado.
+      await api('patch', `/sesiones/${id}/estado`, 'docente').send({ estado: 'FINALIZADA' })
+      const fin = await api('get', ruta, 'docente')
+      expect((fin.body as Fila[]).find((a) => a.idMatricula === 4)?.estado).toBe('TARDANZA')
+      expect((fin.body as Fila[]).find((a) => a.idMatricula === 5)?.estado).toBe('AUSENTE')
+      expect(buscar(await api('get', '/cursos/2/asistencias', 'docente'))).toMatchObject({
+        sinMarcar: 0,
+      })
+
+      await api('patch', `/sesiones/${id}/estado`, 'docente').send({ estado: 'CANCELADA' })
+      expect((await marcar(4, 'PRESENTE')).status).toBe(409)
+      expect(buscar(await api('get', '/cursos/2/asistencias', 'docente'))).toBeUndefined()
+      expect((await api('get', '/cursos/2/asistencias', 'ana')).status).toBe(403)
     })
   })
 
@@ -512,6 +566,11 @@ describe.skipIf(!URL_PRUEBAS)('API /api/v1 (MySQL)', () => {
         (e: { tipo: string; id: number }) => e.tipo === 'EVALUACION' && e.id === 1,
       )
       expect(pc1).toMatchObject({ intentosUsados: 2, disponible: false, porCalificar: null })
+      expect(Date.parse(pc1.fechaEntrega)).toBeGreaterThan(Date.now() - 600_000)
+      const pendiente = est.body.find(
+        (e: { tipo: string; id: number }) => e.tipo === 'EVALUACION' && e.id === 3,
+      )
+      expect(pendiente).toMatchObject({ intentosUsados: 0, fechaEntrega: null })
       expect(
         est.body.some((e: { id: number; tipo: string }) => e.tipo === 'EVALUACION' && e.id === 2),
       ).toBe(false)
@@ -556,6 +615,18 @@ describe.skipIf(!URL_PRUEBAS)('API /api/v1 (MySQL)', () => {
         nombreCompleto: 'Karina Salazar Rivera',
         especialidad: 'Instalaciones MEP',
       })
+      // El documento repetido se avisa aunque el correo también lo esté.
+      const repetido = await api('post', '/usuarios', 'admin').send({
+        nombres: 'Karina',
+        apellidos: 'Salazar Rivera',
+        correo: 'karina.salazar@escueladigital.pe',
+        rol: 'ESTUDIANTE',
+        idTipoDocumento: 1,
+        numeroDocumento: '45678901',
+        password: 'Docente2026',
+      })
+      expect(repetido.status).toBe(409)
+      expect(repetido.body.detalles).toHaveProperty('numeroDocumento')
     })
 
     it('inhabilita tipos de documento y bloquea cuentas al instante', async () => {

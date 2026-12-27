@@ -1,10 +1,11 @@
 import { Body, Controller, Get, Param, Patch, Post, Put } from '@nestjs/common'
 import {
-  ESTADOS_ASISTENCIA,
   ESTADOS_SESION,
   grabacionFormSchema,
+  guardarAsistenciasSchema,
   sesionFormSchema,
   type GrabacionFormInput,
+  type GuardarAsistenciasInput,
   type SesionFormInput,
 } from '@escuela/shared'
 import { z } from 'zod'
@@ -14,13 +15,6 @@ import { cuerpo } from '../../common/zod.pipe'
 import { SesionesService } from './sesiones.service'
 
 const estadoSchema = z.object({ estado: z.enum(ESTADOS_SESION) })
-const asistenciasSchema = z.object({
-  asistencias: z
-    .array(
-      z.object({ idMatricula: z.number().int().positive(), estado: z.enum(ESTADOS_ASISTENCIA) }),
-    )
-    .max(500),
-})
 
 @Controller()
 export class SesionesController {
@@ -77,9 +71,15 @@ export class SesionesController {
   registrar(
     @Param('id', IdPipe) id: number,
     @UsuarioActual() usr: UsuarioToken,
-    @Body(cuerpo(asistenciasSchema)) d: z.infer<typeof asistenciasSchema>,
+    @Body(cuerpo(guardarAsistenciasSchema)) d: GuardarAsistenciasInput,
   ) {
     return this.sesiones.registrarAsistencias(usr, id, d.asistencias)
+  }
+
+  @Roles('DOCENTE')
+  @Get('cursos/:id/asistencias')
+  registro(@Param('id', IdPipe) id: number, @UsuarioActual() usr: UsuarioToken) {
+    return this.sesiones.registroDelCurso(usr, id)
   }
 
   @Roles('ESTUDIANTE')

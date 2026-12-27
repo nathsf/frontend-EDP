@@ -13,6 +13,7 @@ import type { UsuarioToken } from '../../common/decoradores'
 import { ErrorApi, noEncontrado, reglaNegocio, validacion } from '../../common/errores'
 import { aFecha, iso, isoONulo } from '../../common/fechas'
 import { DB, type Db, type DbOTx, type Tx } from '../../database/conexion'
+import { registrarIntento } from '../../database/procedimientos'
 import {
   alternativas,
   cursos,
@@ -342,7 +343,7 @@ export class EvaluacionesService {
     return Math.min(porDuracion, e.fechaFin.getTime()) + GRACIA_MS
   }
 
-  /** sp_registrar_intento: valida matrícula, estado, horario e intentos disponibles. */
+  /** sp_registrar_intento valida matrícula, estado, horario e intentos disponibles. */
   async iniciar(usr: UsuarioToken, idEvaluacion: number) {
     const [e] = await this.db
       .select()
@@ -350,44 +351,13 @@ export class EvaluacionesService {
       .where(eq(evaluaciones.idEvaluacion, idEvaluacion))
     if (!e) throw noEncontrado('Evaluación no encontrada')
     const m = await this.nucleo.matriculaDe(usr.idUsuario, e.idCurso)
-    if (m.estado !== 'ACTIVA') throw reglaNegocio('La matrícula no está activa')
-    if (e.estado !== 'PUBLICADA') throw reglaNegocio('La evaluación no está publicada')
-    const ahora = new Date()
-    if (ahora < e.fechaInicio || ahora > e.fechaFin) {
-      throw reglaNegocio('La evaluación está fuera de horario')
-    }
     const id = await this.db.transaction(async (tx) => {
-      // Bloquea la matrícula para que dos pestañas no abran dos intentos a la vez.
-      await tx
-        .select({ id: matriculas.idMatricula })
-        .from(matriculas)
-        .where(eq(matriculas.idMatricula, m.idMatricula))
-        .for('update')
-      const previos = await tx
-        .select()
-        .from(intentos)
-        .where(
-          and(eq(intentos.idEvaluacion, idEvaluacion), eq(intentos.idMatricula, m.idMatricula)),
-        )
-      const enCurso = previos.find((i) => i.estado === 'EN_CURSO')
-      if (enCurso) {
-        if (Date.now() <= this.limite(enCurso, e)) return enCurso.idIntento
-        // Se le acabó el tiempo sin entregar: se entrega como está.
-        await this.entregarEn(tx, enCurso)
-      }
-      if (previos.filter((i) => i.estado !== 'ANULADO').length >= e.intentosPermitidos) {
-        throw new ErrorApi(409, 'INTENTOS_AGOTADOS', 'Ya usaste todos tus intentos')
-      }
-      const [nuevo] = await tx
-        .insert(intentos)
-        .values({
-          idEvaluacion,
-          idMatricula: m.idMatricula,
-          numeroIntento: previos.length + 1,
-          fechaInicio: ahora,
-        })
-        .$returningId()
-      return nuevo!.idIntento
+      const idIntento = await registrarIntento(tx, idEvaluacion, m.idMatricula)
+      const i = await this.intento(idIntento, tx)
+      if (Date.now() <= this.limite(i, e)) return idIntento
+      // Al intento en curso se le acabó el tiempo sin entregar: se entrega como está y se abre otro.
+      await this.entregarEn(tx, i)
+      return registrarIntento(tx, idEvaluacion, m.idMatricula)
     })
     const [dto] = await this.aIntentos([await this.intento(id)])
     return dto

@@ -1,0 +1,206 @@
+/** Cronograma de pagos de especialidades contra MySQL real (necesita DATABASE_URL_PRUEBAS). */
+import type { INestApplication } from '@nestjs/common'
+import { type Cronograma, hoyEnLima, sumarMeses } from '@escuela/shared'
+import request from 'supertest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { crearAplicacion } from '../src/aplicacion'
+import { leerEntorno } from '../src/config/entorno'
+import { migrar, reiniciarBase } from '../src/database/migrar'
+import { sembrar } from '../src/database/semilla'
+
+const URL_PRUEBAS = process.env.DATABASE_URL_PRUEBAS
+const HOY = hoyEnLima()
+
+describe.skipIf(!URL_PRUEBAS)('pagos de especialidades (MySQL)', () => {
+  let app: INestApplication
+  const tokens: Record<string, string> = {}
+  const api = (metodo: 'get' | 'post' | 'put' | 'patch' | 'delete', ruta: string, quien: string) =>
+    request(app.getHttpServer())
+      [metodo](`/api/v1${ruta}`)
+      .set('Authorization', `Bearer ${tokens[quien]}`)
+  const cronogramaDe = async (idEstudiante: number, idPrograma: number): Promise<Cronograma> => {
+    const r = await api('get', '/cronogramas', 'admin')
+    return (r.body as Cronograma[]).find(
+      (c) =>
+        c.idEstudiante === idEstudiante &&
+        c.programa.idPrograma === idPrograma &&
+        c.estado === 'VIGENTE',
+    )!
+  }
+
+  beforeAll(async () => {
+    await reiniciarBase(URL_PRUEBAS!)
+    await migrar(URL_PRUEBAS!)
+    await sembrar(URL_PRUEBAS!)
+    app = await crearAplicacion(
+      leerEntorno({
+        NODE_ENV: 'test',
+        DATABASE_URL: URL_PRUEBAS,
+        JWT_SECRETO: 'secreto-de-pruebas-con-mas-de-32-caracteres',
+        EXPONER_CODIGOS: 'true',
+      }),
+      { logger: false },
+    )
+    await app.init()
+    for (const [alias, correo] of [
+      ['admin', 'admin@escueladigital.pe'],
+      ['docente', 'docente@escueladigital.pe'],
+      ['ana', 'estudiante@escueladigital.pe'],
+      ['jorge', 'jorge.huanca@correo.pe'],
+    ] as const) {
+      const r = await request(app.getHttpServer())
+        .post('/api/v1/auth/login')
+        .send({ correo, password: 'Escuela2026' })
+      tokens[alias] = r.body.accessToken
+    }
+  })
+  afterAll(async () => {
+    await app?.close()
+  })
+
+  it('la semilla trae un caso de cada situación', async () => {
+    expect((await cronogramaDe(1, 1)).situacion).toBe('AL_DIA')
+    expect((await cronogramaDe(4, 1)).situacion).toBe('ATRASADO')
+    expect((await cronogramaDe(3, 2)).situacion).toBe('COMPLETO')
+    expect((await cronogramaDe(2, 2)).cuotas[1]!.estado).toBe('EN_REVISION')
+  })
+
+  it('solo el admin ve todos; cada estudiante ve los suyos', async () => {
+    expect((await api('get', '/cronogramas', 'ana')).status).toBe(403)
+    expect((await api('get', '/mis-cronogramas', 'docente')).status).toBe(403)
+    const mios = await api('get', '/mis-cronogramas', 'ana')
+    expect(mios.status).toBe(200)
+    expect(mios.body.map((c: Cronograma) => c.idEstudiante)).toEqual([1])
+  })
+
+  it('exige un plan antes de generar', async () => {
+    const r = await api('post', '/programas/3/cronogramas', 'admin').send({
+      idsEstudiantes: [1],
+      primerVencimiento: HOY,
+    })
+    expect(r.status).toBe(409)
+    expect(r.body.mensaje).toMatch(/plan de pagos/)
+  })
+
+  it('genera cuotas mensuales, no repite y congela los montos', async () => {
+    const plan = { montoMatricula: 0, precio: 100, numeroCuotas: 3 }
+    expect((await api('put', '/programas/3/plan-pago', 'ana').send(plan)).status).toBe(403)
+    expect((await api('put', '/programas/3/plan-pago', 'admin').send(plan)).status).toBe(200)
+    // Dos administradores a la vez: solo uno crea el cronograma.
+    const cuerpo = { idsEstudiantes: [1, 999], primerVencimiento: HOY }
+    const rs = await Promise.all(
+      [1, 2].map(() => api('post', '/programas/3/cronogramas', 'admin').send(cuerpo)),
+    )
+    const deAna = rs.map((r) => r.body[0])
+    expect(deAna.filter((x) => x.ok)).toHaveLength(1)
+    expect(deAna.find((x) => !x.ok).mensaje).toMatch(/Ya tiene un cronograma/)
+    expect(rs[0]!.body[1]).toMatchObject({ ok: false, mensaje: 'Estudiante no encontrado' })
+
+    await api('put', '/programas/3/plan-pago', 'admin').send({ ...plan, precio: 500 })
+    const c = await cronogramaDe(1, 3)
+    expect(c.total).toBe(100)
+    expect(c.cuotas.map((q) => [q.numero, q.monto, q.fechaVencimiento])).toEqual([
+      [1, 33.33, HOY],
+      [2, 33.33, sumarMeses(HOY, 1)],
+      [3, 33.34, sumarMeses(HOY, 2)],
+    ])
+    expect((await api('delete', '/programas/3', 'admin')).status).toBe(409)
+  })
+
+  it('el estudiante informa, el admin rechaza con motivo y luego verifica', async () => {
+    const c = await cronogramaDe(1, 3)
+    const ruta = `/cuotas/${c.cuotas[0]!.idCuota}/pagos`
+    const img = 'data:image/png;base64,iVBORw0KGgo='
+    const datos = {
+      medio: 'YAPE',
+      numeroOperacion: 'OP-1',
+      fechaPago: HOY,
+      comprobanteUrl: img,
+    }
+    expect((await api('post', ruta, 'jorge').send(datos)).status).toBe(404)
+    expect((await api('post', ruta, 'ana').send({ ...datos, numeroOperacion: '' })).status).toBe(
+      422,
+    )
+    // Doble clic: un solo pago.
+    const dobles = await Promise.all([1, 2].map(() => api('post', ruta, 'ana').send(datos)))
+    expect(dobles.map((r) => r.status).sort()).toEqual([201, 409])
+
+    let actual = await cronogramaDe(1, 3)
+    expect(actual.cuotas[0]!.estado).toBe('EN_REVISION')
+    const { idPago, tieneComprobante } = actual.cuotas[0]!.pagos[0]!
+    expect(tieneComprobante).toBe(true)
+    expect((await api('get', `/pagos/${idPago}/comprobante`, 'ana')).body.url).toBe(img)
+    expect((await api('get', `/pagos/${idPago}/comprobante`, 'jorge')).status).toBe(404)
+    expect(
+      (await api('post', `/pagos/${idPago}/revisar`, 'ana').send({ aprobado: true })).status,
+    ).toBe(403)
+    expect((await api('post', `/cronogramas/${c.idCronograma}/anular`, 'admin')).status).toBe(409)
+
+    const revisar = (id: number, cuerpo: object) =>
+      api('post', `/pagos/${id}/revisar`, 'admin').send(cuerpo)
+    expect((await revisar(idPago, { aprobado: false })).status).toBe(422)
+    const rechazo = await revisar(idPago, { aprobado: false, observacion: 'No se lee' })
+    expect(rechazo.body.cuotas[0]).toMatchObject({
+      estado: 'PENDIENTE',
+      pagos: [{ estado: 'RECHAZADO', observacion: 'No se lee' }],
+    })
+    // El número de un pago rechazado se puede volver a usar.
+    expect((await api('post', ruta, 'ana').send(datos)).status).toBe(201)
+    actual = await cronogramaDe(1, 3)
+    const nuevo = actual.cuotas[0]!.pagos[0]!
+    const ok = await revisar(nuevo.idPago, { aprobado: true })
+    expect(ok.body.cuotas[0].estado).toBe('PAGADA')
+    expect((await revisar(nuevo.idPago, { aprobado: true })).status).toBe(409)
+    expect((await api('post', ruta, 'ana').send(datos)).status).toBe(409)
+    // El mismo número de operación no paga otra cuota.
+    const otra = await api('post', `/cuotas/${c.cuotas[1]!.idCuota}/pagos`, 'ana').send(datos)
+    expect(otra.body.codigo).toBe('DUPLICADO')
+  })
+
+  it('el pago del admin entra verificado y completa la especialidad', async () => {
+    const c = await cronogramaDe(1, 3)
+    let ultimo
+    for (const q of c.cuotas.slice(1)) {
+      ultimo = await api('post', `/cuotas/${q.idCuota}/pagos`, 'admin').send({
+        medio: 'EFECTIVO',
+        fechaPago: HOY,
+      })
+      expect(ultimo.status, JSON.stringify(ultimo.body)).toBe(201)
+    }
+    expect(ultimo!.body).toMatchObject({ situacion: 'COMPLETO', saldo: 0, pagado: 100 })
+    // Anular un pago mal registrado lo devuelve a pendiente.
+    const idPago = ultimo!.body.cuotas[2].pagos[0].idPago
+    const r = await api('post', `/pagos/${idPago}/revisar`, 'admin').send({
+      aprobado: false,
+      observacion: 'Registrado por error',
+    })
+    expect(r.body).toMatchObject({ situacion: 'AL_DIA', cuotasPagadas: 2 })
+  })
+
+  it('reprogramar una cuota vencida pone al día; la pagada no se mueve', async () => {
+    const c = await cronogramaDe(4, 1)
+    const vencida = c.cuotas.find((q) => q.estado === 'VENCIDA')!
+    const cuerpo = { fechaVencimiento: sumarMeses(HOY, 1) }
+    const r = await api('patch', `/cuotas/${vencida.idCuota}`, 'admin').send(cuerpo)
+    expect(r.body.situacion).toBe('AL_DIA')
+    expect(
+      (await api('patch', `/cuotas/${c.cuotas[0]!.idCuota}`, 'admin').send(cuerpo)).status,
+    ).toBe(409)
+  })
+
+  it('un cronograma anulado no recibe pagos y permite generar otro', async () => {
+    const c = await cronogramaDe(4, 1)
+    expect((await api('post', `/cronogramas/${c.idCronograma}/anular`, 'admin')).status).toBe(200)
+    const pendiente = c.cuotas.find((q) => q.estado === 'PENDIENTE')!
+    const r = await api('post', `/cuotas/${pendiente.idCuota}/pagos`, 'admin').send({
+      medio: 'EFECTIVO',
+      fechaPago: HOY,
+    })
+    expect(r.status).toBe(409)
+    const otro = await api('post', '/programas/1/cronogramas', 'admin').send({
+      idsEstudiantes: [4],
+      primerVencimiento: HOY,
+    })
+    expect(otro.body[0].ok).toBe(true)
+  })
+})

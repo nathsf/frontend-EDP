@@ -15,6 +15,20 @@
       "when": 1797377419527,
       "tag": "0001_consultas_identidad",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1798333340574,
+      "tag": "0002_procedimientos_almacenados",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1798333751346,
+      "tag": "0003_cronograma_pagos",
+      "breakpoints": true
     }
   ]
 }

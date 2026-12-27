@@ -1,18 +1,18 @@
 import {
-  ESTADOS_ASISTENCIA,
-  type EstadoAsistencia,
   type GrabacionFormInput,
   PLATAFORMAS_SESION,
   type Sesion,
   type SesionFormInput,
   etiqueta,
   grabacionFormSchema,
+  puedePasarLista,
   sesionFormSchema,
 } from '@escuela/shared'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
-import { ExternalLinkIcon, PlusIcon } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Link } from '@tanstack/react-router'
+import { ClipboardCheckIcon, ExternalLinkIcon, PlusIcon } from 'lucide-react'
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { EstadoBadge } from '@/components/estado-badge'
@@ -26,17 +26,10 @@ import {
 } from '@/components/ui/dialog'
 import { Checkbox, Input, NativeSelect } from '@/components/ui/input'
 import { EmptyState, Field, Skeleton } from '@/components/ui/misc'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import { mensajeDeError } from '@/lib/api-client'
 import { formatoFecha, formatoHora, localLimaAIso } from '@/lib/fechas'
-import { asistenciasQuery, sesionesCursoQuery, useSesionesDocente } from '../api'
+import { sesionesCursoQuery, useSesionesDocente } from '../api'
+import { DialogAsistencia } from './dialog-asistencia'
 
 export function SesionesDocente({ idCurso }: { idCurso: number }) {
   const { data: sesiones, isPending } = useQuery(sesionesCursoQuery(idCurso))
@@ -49,7 +42,12 @@ export function SesionesDocente({ idCurso }: { idCurso: number }) {
   if (isPending) return <Skeleton className="h-48" />
   return (
     <div>
-      <div className="mb-4 flex justify-end">
+      <div className="mb-4 flex flex-wrap justify-end gap-2">
+        <Button variant="outline" asChild>
+          <Link to="/docente/asistencias" search={{ curso: idCurso }}>
+            <ClipboardCheckIcon /> Ver registro de asistencia
+          </Link>
+        </Button>
         <Button onClick={() => setNueva(true)}>
           <PlusIcon /> Programar sesión
         </Button>
@@ -122,7 +120,7 @@ export function SesionesDocente({ idCurso }: { idCurso: number }) {
                       Finalizar
                     </Button>
                   )}
-                  {(s.estado === 'EN_CURSO' || s.estado === 'FINALIZADA') && (
+                  {puedePasarLista(s) && (
                     <Button size="sm" variant="outline" onClick={() => setAsistencia(s)}>
                       Asistencia
                     </Button>
@@ -155,9 +153,9 @@ export function SesionesDocente({ idCurso }: { idCurso: number }) {
       )}
       {asistencia && (
         <DialogAsistencia
+          idCurso={idCurso}
           sesion={asistencia}
           onClose={() => setAsistencia(null)}
-          guardar={acciones.guardarAsistencia}
         />
       )}
       {grabacion && (
@@ -243,99 +241,6 @@ function DialogNuevaSesion({
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-function DialogAsistencia({
-  sesion,
-  onClose,
-  guardar,
-}: {
-  sesion: Sesion
-  onClose: () => void
-  guardar: ReturnType<typeof useSesionesDocente>['guardarAsistencia']
-}) {
-  const { data, isPending } = useQuery(asistenciasQuery(sesion.idSesion))
-  const [estados, setEstados] = useState<Record<number, EstadoAsistencia>>({})
-  useEffect(() => {
-    if (data) setEstados(Object.fromEntries(data.map((a) => [a.idMatricula, a.estado])))
-  }, [data])
-
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Asistencia</DialogTitle>
-          <p className="text-sm text-muted-foreground">{sesion.titulo}</p>
-        </DialogHeader>
-        {isPending ? (
-          <Skeleton className="h-40" />
-        ) : !data?.length ? (
-          <p className="text-sm text-muted-foreground">No hay estudiantes matriculados.</p>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Estudiante</TableHead>
-                {ESTADOS_ASISTENCIA.map((e) => (
-                  <TableHead key={e} className="text-center">
-                    {etiqueta(e)}
-                  </TableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.map((a) => (
-                <TableRow key={a.idMatricula}>
-                  <TableCell className="font-medium">{a.estudiante}</TableCell>
-                  {ESTADOS_ASISTENCIA.map((e) => (
-                    <TableCell key={e} className="text-center">
-                      <input
-                        type="radio"
-                        aria-label={`${a.estudiante}: ${etiqueta(e)}`}
-                        name={`asis-${a.idMatricula}`}
-                        className="size-4 accent-[#2ec5c7]"
-                        checked={estados[a.idMatricula] === e}
-                        onChange={() => setEstados((s) => ({ ...s, [a.idMatricula]: e }))}
-                      />
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>
-            Cerrar
-          </Button>
-          <Button
-            variant="solid"
-            disabled={guardar.isPending || !data?.length}
-            onClick={() =>
-              guardar.mutate(
-                {
-                  idSesion: sesion.idSesion,
-                  asistencias: Object.entries(estados).map(([id, estado]) => ({
-                    idMatricula: Number(id),
-                    estado,
-                  })),
-                },
-                {
-                  onSuccess: () => {
-                    toast.success('Asistencia guardada')
-                    onClose()
-                  },
-                  onError: (e) => toast.error(mensajeDeError(e)),
-                },
-              )
-            }
-          >
-            Guardar asistencia
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

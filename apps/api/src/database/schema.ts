@@ -1,19 +1,21 @@
 /**
  * Esquema de la base escuela_digital (MySQL 8) en Drizzle.
  * Las migraciones SQL se generan desde aquí con `pnpm --filter @escuela/api db:generate`
- * y quedan en db/migrations. Las reglas que el modelo original ponía en triggers
- * (cupo, prerrequisitos, resultado de la matrícula, certificados, intentos) las aplica
- * el API dentro de transacciones; los CHECK y las claves únicas siguen en la base.
+ * y quedan en db/migrations. Las reglas de cupo, prerrequisitos, estados e intentos están
+ * en procedimientos almacenados (db/procedimientos.md); los certificados los emite el API.
  */
 import {
   ESTADOS_ASISTENCIA,
   ESTADOS_CERTIFICADO,
+  ESTADOS_CRONOGRAMA,
   ESTADOS_CURSO,
   ESTADOS_EVALUACION,
   ESTADOS_INTENTO,
   ESTADOS_MATRICULA,
+  ESTADOS_PAGO,
   ESTADOS_SESION,
   ESTADOS_USUARIO,
+  MEDIOS_PAGO,
   MODALIDADES_CURSO,
   NIVELES_CURSO,
   PLATAFORMAS_SESION,
@@ -34,6 +36,7 @@ import {
   index,
   int,
   json,
+  mediumtext,
   mysqlEnum,
   mysqlTable,
   primaryKey,
@@ -46,6 +49,7 @@ import {
 const ahora = () => sql`CURRENT_TIMESTAMP(3)`
 const fechaHora = (nombre: string) => datetime(nombre, { mode: 'date', fsp: 3 })
 const nota = (nombre: string) => decimal(nombre, { precision: 5, scale: 2, mode: 'number' })
+const monto = (nombre: string) => decimal(nombre, { precision: 10, scale: 2, mode: 'number' })
 const idRef = (nombre: string) => int(nombre, { unsigned: true })
 const id = (nombre: string) => int(nombre, { unsigned: true }).autoincrement().primaryKey()
 
@@ -491,6 +495,89 @@ export const anuncios = mysqlTable(
     fechaExpiracion: fechaHora('fecha_expiracion'),
   },
   (t) => [index('ix_anuncio_curso_fecha').on(t.idCurso, t.fechaPublicacion)],
+)
+
+// ---------- Pagos de especialidades (programas) ----------
+
+/** Plan de cobro vigente de cada especialidad. Los cronogramas ya generados no cambian con él. */
+export const planesPago = mysqlTable(
+  'planes_pago',
+  {
+    idPrograma: idRef('id_programa')
+      .primaryKey()
+      .references(() => programas.idPrograma),
+    montoMatricula: monto('monto_matricula').notNull(),
+    precio: monto('precio').notNull(),
+    numeroCuotas: smallint('numero_cuotas', { unsigned: true }).notNull(),
+  },
+  (t) => [
+    check('chk_plan_montos', sql`${t.montoMatricula} >= 0 AND ${t.precio} > 0`),
+    check('chk_plan_cuotas', sql`${t.numeroCuotas} BETWEEN 1 AND 36`),
+  ],
+)
+
+/** A lo más uno VIGENTE por estudiante y programa: lo asegura el API bloqueando el plan. */
+export const cronogramasPago = mysqlTable(
+  'cronogramas_pago',
+  {
+    idCronograma: id('id_cronograma'),
+    idPrograma: idRef('id_programa')
+      .notNull()
+      .references(() => programas.idPrograma),
+    idEstudiante: idRef('id_estudiante')
+      .notNull()
+      .references(() => estudiantes.idEstudiante),
+    estado: mysqlEnum('estado', ESTADOS_CRONOGRAMA).notNull().default('VIGENTE'),
+    fechaCreacion: fechaHora('fecha_creacion').notNull().default(ahora()),
+  },
+  (t) => [index('ix_cronograma_estudiante').on(t.idEstudiante, t.idPrograma)],
+)
+
+/** PENDIENTE, VENCIDA, EN_REVISION y PAGADA no se guardan: salen de los pagos y la fecha. */
+export const cuotas = mysqlTable(
+  'cuotas',
+  {
+    idCuota: id('id_cuota'),
+    idCronograma: idRef('id_cronograma')
+      .notNull()
+      .references(() => cronogramasPago.idCronograma, { onDelete: 'cascade' }),
+    /** 0 es la matrícula. */
+    numero: smallint('numero', { unsigned: true }).notNull(),
+    monto: monto('monto').notNull(),
+    fechaVencimiento: date('fecha_vencimiento', { mode: 'string' }).notNull(),
+  },
+  (t) => [
+    uniqueIndex('uq_cuota').on(t.idCronograma, t.numero),
+    check('chk_cuota_monto', sql`${t.monto} > 0`),
+  ],
+)
+
+export const pagos = mysqlTable(
+  'pagos',
+  {
+    idPago: id('id_pago'),
+    idCuota: idRef('id_cuota')
+      .notNull()
+      .references(() => cuotas.idCuota),
+    monto: monto('monto').notNull(),
+    medio: mysqlEnum('medio', MEDIOS_PAGO).notNull(),
+    numeroOperacion: varchar('numero_operacion', { length: 40 }),
+    fechaPago: date('fecha_pago', { mode: 'string' }).notNull(),
+    /** URL en S3/R2. Mientras no haya subida de archivos, puede ser una data URL reducida. */
+    comprobanteUrl: mediumtext('comprobante_url'),
+    estado: mysqlEnum('estado', ESTADOS_PAGO).notNull().default('POR_VERIFICAR'),
+    observacion: varchar('observacion', { length: 300 }),
+    registradoPor: idRef('registrado_por')
+      .notNull()
+      .references(() => usuarios.idUsuario),
+    fechaRegistro: fechaHora('fecha_registro').notNull().default(ahora()),
+    revisadoPor: idRef('revisado_por').references(() => usuarios.idUsuario),
+    fechaRevision: fechaHora('fecha_revision'),
+  },
+  (t) => [
+    index('ix_pago_cuota').on(t.idCuota),
+    index('ix_pago_operacion').on(t.medio, t.numeroOperacion),
+  ],
 )
 
 export const auditoria = mysqlTable(

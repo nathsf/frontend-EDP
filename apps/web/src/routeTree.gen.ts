@@ -21,16 +21,19 @@ import { Route as PublicoValidarCertificadoRouteImport } from './routes/_publico
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminCertificadosRouteImport } from './routes/admin/certificados'
 import { Route as AdminMatriculasRouteImport } from './routes/admin/matriculas'
+import { Route as AdminPagosRouteImport } from './routes/admin/pagos'
 import { Route as AdminProgramasRouteImport } from './routes/admin/programas'
 import { Route as AdminTiposDocumentoRouteImport } from './routes/admin/tipos-documento'
 import { Route as AdminUsuariosRouteImport } from './routes/admin/usuarios'
 import { Route as DocenteIndexRouteImport } from './routes/docente/index'
+import { Route as DocenteAsistenciasRouteImport } from './routes/docente/asistencias'
 import { Route as DocenteCalendarioRouteImport } from './routes/docente/calendario'
 import { Route as DocentePorCalificarRouteImport } from './routes/docente/por-calificar'
 import { Route as EstudianteIndexRouteImport } from './routes/estudiante/index'
 import { Route as EstudianteCertificadosRouteImport } from './routes/estudiante/certificados'
 import { Route as EstudianteClasesRouteImport } from './routes/estudiante/clases'
 import { Route as EstudianteNotasRouteImport } from './routes/estudiante/notas'
+import { Route as EstudiantePagosRouteImport } from './routes/estudiante/pagos'
 import { Route as EstudiantePerfilRouteImport } from './routes/estudiante/perfil'
 import { Route as PublicoCursosCodigoRouteImport } from './routes/_publico/cursos.$codigo'
 import { Route as AdminCursosIndexRouteImport } from './routes/admin/cursos.index'
@@ -100,6 +103,11 @@ const AdminMatriculasRoute = AdminMatriculasRouteImport.update({
   path: '/matriculas',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const AdminPagosRoute = AdminPagosRouteImport.update({
+  id: '/pagos',
+  path: '/pagos',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const AdminProgramasRoute = AdminProgramasRouteImport.update({
   id: '/programas',
   path: '/programas',
@@ -118,6 +126,11 @@ const AdminUsuariosRoute = AdminUsuariosRouteImport.update({
 const DocenteIndexRoute = DocenteIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => DocenteRouteRoute,
+} as any)
+const DocenteAsistenciasRoute = DocenteAsistenciasRouteImport.update({
+  id: '/asistencias',
+  path: '/asistencias',
   getParentRoute: () => DocenteRouteRoute,
 } as any)
 const DocenteCalendarioRoute = DocenteCalendarioRouteImport.update({
@@ -148,6 +161,11 @@ const EstudianteClasesRoute = EstudianteClasesRouteImport.update({
 const EstudianteNotasRoute = EstudianteNotasRouteImport.update({
   id: '/notas',
   path: '/notas',
+  getParentRoute: () => EstudianteRouteRoute,
+} as any)
+const EstudiantePagosRoute = EstudiantePagosRouteImport.update({
+  id: '/pagos',
+  path: '/pagos',
   getParentRoute: () => EstudianteRouteRoute,
 } as any)
 const EstudiantePerfilRoute = EstudiantePerfilRouteImport.update({
@@ -204,14 +222,17 @@ export interface FileRoutesByFullPath {
   '/validar-certificado': typeof PublicoValidarCertificadoRoute
   '/admin/certificados': typeof AdminCertificadosRoute
   '/admin/matriculas': typeof AdminMatriculasRoute
+  '/admin/pagos': typeof AdminPagosRoute
   '/admin/programas': typeof AdminProgramasRoute
   '/admin/tipos-documento': typeof AdminTiposDocumentoRoute
   '/admin/usuarios': typeof AdminUsuariosRoute
+  '/docente/asistencias': typeof DocenteAsistenciasRoute
   '/docente/calendario': typeof DocenteCalendarioRoute
   '/docente/por-calificar': typeof DocentePorCalificarRoute
   '/estudiante/certificados': typeof EstudianteCertificadosRoute
   '/estudiante/clases': typeof EstudianteClasesRoute
   '/estudiante/notas': typeof EstudianteNotasRoute
+  '/estudiante/pagos': typeof EstudiantePagosRoute
   '/estudiante/perfil': typeof EstudiantePerfilRoute
   '/admin/': typeof AdminIndexRoute
   '/docente/': typeof DocenteIndexRoute
@@ -231,14 +252,17 @@ export interface FileRoutesByTo {
   '/validar-certificado': typeof PublicoValidarCertificadoRoute
   '/admin/certificados': typeof AdminCertificadosRoute
   '/admin/matriculas': typeof AdminMatriculasRoute
+  '/admin/pagos': typeof AdminPagosRoute
   '/admin/programas': typeof AdminProgramasRoute
   '/admin/tipos-documento': typeof AdminTiposDocumentoRoute
   '/admin/usuarios': typeof AdminUsuariosRoute
+  '/docente/asistencias': typeof DocenteAsistenciasRoute
   '/docente/calendario': typeof DocenteCalendarioRoute
   '/docente/por-calificar': typeof DocentePorCalificarRoute
   '/estudiante/certificados': typeof EstudianteCertificadosRoute
   '/estudiante/clases': typeof EstudianteClasesRoute
   '/estudiante/notas': typeof EstudianteNotasRoute
+  '/estudiante/pagos': typeof EstudiantePagosRoute
   '/estudiante/perfil': typeof EstudiantePerfilRoute
   '/': typeof PublicoIndexRoute
   '/admin': typeof AdminIndexRoute
@@ -264,14 +288,17 @@ export interface FileRoutesById {
   '/_publico/validar-certificado': typeof PublicoValidarCertificadoRoute
   '/admin/certificados': typeof AdminCertificadosRoute
   '/admin/matriculas': typeof AdminMatriculasRoute
+  '/admin/pagos': typeof AdminPagosRoute
   '/admin/programas': typeof AdminProgramasRoute
   '/admin/tipos-documento': typeof AdminTiposDocumentoRoute
   '/admin/usuarios': typeof AdminUsuariosRoute
+  '/docente/asistencias': typeof DocenteAsistenciasRoute
   '/docente/calendario': typeof DocenteCalendarioRoute
   '/docente/por-calificar': typeof DocentePorCalificarRoute
   '/estudiante/certificados': typeof EstudianteCertificadosRoute
   '/estudiante/clases': typeof EstudianteClasesRoute
   '/estudiante/notas': typeof EstudianteNotasRoute
+  '/estudiante/pagos': typeof EstudiantePagosRoute
   '/estudiante/perfil': typeof EstudiantePerfilRoute
   '/_publico/': typeof PublicoIndexRoute
   '/admin/': typeof AdminIndexRoute
@@ -298,14 +325,17 @@ export interface FileRouteTypes {
     | '/validar-certificado'
     | '/admin/certificados'
     | '/admin/matriculas'
+    | '/admin/pagos'
     | '/admin/programas'
     | '/admin/tipos-documento'
     | '/admin/usuarios'
+    | '/docente/asistencias'
     | '/docente/calendario'
     | '/docente/por-calificar'
     | '/estudiante/certificados'
     | '/estudiante/clases'
     | '/estudiante/notas'
+    | '/estudiante/pagos'
     | '/estudiante/perfil'
     | '/admin/'
     | '/docente/'
@@ -325,14 +355,17 @@ export interface FileRouteTypes {
     | '/validar-certificado'
     | '/admin/certificados'
     | '/admin/matriculas'
+    | '/admin/pagos'
     | '/admin/programas'
     | '/admin/tipos-documento'
     | '/admin/usuarios'
+    | '/docente/asistencias'
     | '/docente/calendario'
     | '/docente/por-calificar'
     | '/estudiante/certificados'
     | '/estudiante/clases'
     | '/estudiante/notas'
+    | '/estudiante/pagos'
     | '/estudiante/perfil'
     | '/'
     | '/admin'
@@ -357,14 +390,17 @@ export interface FileRouteTypes {
     | '/_publico/validar-certificado'
     | '/admin/certificados'
     | '/admin/matriculas'
+    | '/admin/pagos'
     | '/admin/programas'
     | '/admin/tipos-documento'
     | '/admin/usuarios'
+    | '/docente/asistencias'
     | '/docente/calendario'
     | '/docente/por-calificar'
     | '/estudiante/certificados'
     | '/estudiante/clases'
     | '/estudiante/notas'
+    | '/estudiante/pagos'
     | '/estudiante/perfil'
     | '/_publico/'
     | '/admin/'
@@ -475,6 +511,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminMatriculasRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/pagos': {
+      id: '/admin/pagos'
+      path: '/pagos'
+      fullPath: '/admin/pagos'
+      preLoaderRoute: typeof AdminPagosRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/admin/programas': {
       id: '/admin/programas'
       path: '/programas'
@@ -501,6 +544,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/docente/'
       preLoaderRoute: typeof DocenteIndexRouteImport
+      parentRoute: typeof DocenteRouteRoute
+    }
+    '/docente/asistencias': {
+      id: '/docente/asistencias'
+      path: '/asistencias'
+      fullPath: '/docente/asistencias'
+      preLoaderRoute: typeof DocenteAsistenciasRouteImport
       parentRoute: typeof DocenteRouteRoute
     }
     '/docente/calendario': {
@@ -543,6 +593,13 @@ declare module '@tanstack/react-router' {
       path: '/notas'
       fullPath: '/estudiante/notas'
       preLoaderRoute: typeof EstudianteNotasRouteImport
+      parentRoute: typeof EstudianteRouteRoute
+    }
+    '/estudiante/pagos': {
+      id: '/estudiante/pagos'
+      path: '/pagos'
+      fullPath: '/estudiante/pagos'
+      preLoaderRoute: typeof EstudiantePagosRouteImport
       parentRoute: typeof EstudianteRouteRoute
     }
     '/estudiante/perfil': {
@@ -607,6 +664,7 @@ declare module '@tanstack/react-router' {
 interface AdminRouteRouteChildren {
   AdminCertificadosRoute: typeof AdminCertificadosRoute
   AdminMatriculasRoute: typeof AdminMatriculasRoute
+  AdminPagosRoute: typeof AdminPagosRoute
   AdminProgramasRoute: typeof AdminProgramasRoute
   AdminTiposDocumentoRoute: typeof AdminTiposDocumentoRoute
   AdminUsuariosRoute: typeof AdminUsuariosRoute
@@ -618,6 +676,7 @@ interface AdminRouteRouteChildren {
 const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminCertificadosRoute: AdminCertificadosRoute,
   AdminMatriculasRoute: AdminMatriculasRoute,
+  AdminPagosRoute: AdminPagosRoute,
   AdminProgramasRoute: AdminProgramasRoute,
   AdminTiposDocumentoRoute: AdminTiposDocumentoRoute,
   AdminUsuariosRoute: AdminUsuariosRoute,
@@ -631,6 +690,7 @@ const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
 )
 
 interface DocenteRouteRouteChildren {
+  DocenteAsistenciasRoute: typeof DocenteAsistenciasRoute
   DocenteCalendarioRoute: typeof DocenteCalendarioRoute
   DocentePorCalificarRoute: typeof DocentePorCalificarRoute
   DocenteIndexRoute: typeof DocenteIndexRoute
@@ -639,6 +699,7 @@ interface DocenteRouteRouteChildren {
 }
 
 const DocenteRouteRouteChildren: DocenteRouteRouteChildren = {
+  DocenteAsistenciasRoute: DocenteAsistenciasRoute,
   DocenteCalendarioRoute: DocenteCalendarioRoute,
   DocentePorCalificarRoute: DocentePorCalificarRoute,
   DocenteIndexRoute: DocenteIndexRoute,
@@ -654,6 +715,7 @@ interface EstudianteRouteRouteChildren {
   EstudianteCertificadosRoute: typeof EstudianteCertificadosRoute
   EstudianteClasesRoute: typeof EstudianteClasesRoute
   EstudianteNotasRoute: typeof EstudianteNotasRoute
+  EstudiantePagosRoute: typeof EstudiantePagosRoute
   EstudiantePerfilRoute: typeof EstudiantePerfilRoute
   EstudianteIndexRoute: typeof EstudianteIndexRoute
   EstudianteCursosIdCursoRoute: typeof EstudianteCursosIdCursoRoute
@@ -664,6 +726,7 @@ const EstudianteRouteRouteChildren: EstudianteRouteRouteChildren = {
   EstudianteCertificadosRoute: EstudianteCertificadosRoute,
   EstudianteClasesRoute: EstudianteClasesRoute,
   EstudianteNotasRoute: EstudianteNotasRoute,
+  EstudiantePagosRoute: EstudiantePagosRoute,
   EstudiantePerfilRoute: EstudiantePerfilRoute,
   EstudianteIndexRoute: EstudianteIndexRoute,
   EstudianteCursosIdCursoRoute: EstudianteCursosIdCursoRoute,

@@ -14,10 +14,12 @@ export function SelectorEstudiantes({
   seleccion,
   onChange,
   yaMatriculados = [],
+  etiquetaDentro = 'Matriculado',
 }: {
   seleccion: number[]
   onChange: (ids: number[]) => void
   yaMatriculados?: number[]
+  etiquetaDentro?: string
 }) {
   const [buscar, setBuscar] = useState('')
   const q = useDeferredValue(buscar.trim())
@@ -61,7 +63,7 @@ export function SelectorEstudiantes({
                       {e.numeroDocumento && ` · ${e.numeroDocumento}`}
                     </span>
                   </span>
-                  {dentro && <span className="text-xs text-primary">Matriculado</span>}
+                  {dentro && <span className="text-xs text-primary">{etiquetaDentro}</span>}
                 </label>
               </li>
             )

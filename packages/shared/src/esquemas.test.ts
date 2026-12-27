@@ -3,8 +3,10 @@ import {
   TRANSICIONES_CURSO,
   grabacionFormSchema,
   preguntaFormSchema,
+  puedePasarLista,
   puedeTransicionar,
   registroSchema,
+  resumirAsistencia,
   sesionFormSchema,
   validarPuntajes,
 } from './index'
@@ -104,5 +106,28 @@ describe('documentos', () => {
     expect(esRucValido('20131312955')).toBe(true) // SUNAT
     expect(esRucValido('20131312954')).toBe(false)
     expect(esRucValido('12345678901')).toBe(false)
+  })
+})
+
+describe('asistencia', () => {
+  it('la tardanza cuenta como asistencia y la justificada no entra al porcentaje', () => {
+    expect(resumirAsistencia(['PRESENTE', 'TARDANZA', 'AUSENTE', 'JUSTIFICADO'])).toEqual({
+      presentes: 1,
+      tardanzas: 1,
+      ausentes: 1,
+      justificados: 1,
+      porcentaje: 67,
+    })
+    expect(resumirAsistencia(['JUSTIFICADO']).porcentaje).toBeNull()
+  })
+
+  it('se pasa lista desde que la clase empieza y nunca si se canceló', () => {
+    const ahora = new Date('2026-12-10T15:00:00Z')
+    const antes = '2026-12-10T14:00:00Z'
+    const despues = '2026-12-10T16:00:00Z'
+    expect(puedePasarLista({ estado: 'PROGRAMADA', fechaInicio: despues }, ahora)).toBe(false)
+    expect(puedePasarLista({ estado: 'PROGRAMADA', fechaInicio: antes }, ahora)).toBe(true)
+    expect(puedePasarLista({ estado: 'EN_CURSO', fechaInicio: despues }, ahora)).toBe(true)
+    expect(puedePasarLista({ estado: 'CANCELADA', fechaInicio: antes }, ahora)).toBe(false)
   })
 })
