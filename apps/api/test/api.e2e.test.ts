@@ -168,6 +168,59 @@ describe.skipIf(!URL_PRUEBAS)('API /api/v1 (MySQL)', () => {
     })
   })
 
+  describe('asistencias', () => {
+    it('el docente pasa lista y ve el registro del curso', async () => {
+      type Fila = { idMatricula: number; estado: string | null }
+      const futura = await api('put', '/sesiones/4/asistencias', 'docente').send({
+        asistencias: [{ idMatricula: 4, estado: 'PRESENTE' }],
+      })
+      expect(futura.status).toBe(409)
+      expect(futura.body.mensaje).toBe('Podrás pasar lista cuando empiece la clase')
+
+      // Una clase nueva que ya empezó, aunque el docente no la haya iniciado.
+      const nueva = await api('post', '/cursos/2/sesiones', 'docente').send({
+        titulo: 'Clase de repaso',
+        plataforma: 'JITSI',
+        enlace: 'https://meet.jit.si/repaso',
+        fechaInicio: new Date(Date.now() - 3_600_000).toISOString(),
+        fechaFin: new Date(Date.now() + 3_600_000).toISOString(),
+      })
+      const id = nueva.body.idSesion as number
+      const ruta = `/sesiones/${id}/asistencias`
+      const antes = await api('get', ruta, 'docente')
+      const activos = (antes.body as Fila[]).length
+      expect(activos).toBeGreaterThanOrEqual(2)
+      expect((antes.body as Fila[]).every((a) => a.estado === null)).toBe(true)
+
+      const marcar = (idMatricula: number, estado: string, quien = 'docente') =>
+        api('put', ruta, quien).send({ asistencias: [{ idMatricula, estado }] })
+      expect((await marcar(4, 'TARDANZA')).status).toBe(200)
+      expect((await marcar(1, 'PRESENTE')).status).toBe(422) // matrícula de otro curso
+      expect((await marcar(4, 'PRESENTE', 'ana')).status).toBe(403)
+
+      const buscar = (r: { body: { sesiones: { idSesion: number }[] } }) =>
+        r.body.sesiones.find((s) => s.idSesion === id)
+      const parcial = await api('get', '/cursos/2/asistencias', 'docente')
+      expect(parcial.status).toBe(200)
+      expect(buscar(parcial)).toMatchObject({ sinMarcar: activos - 1 })
+      expect(parcial.body.sesiones.some((s: { idSesion: number }) => s.idSesion === 4)).toBe(false)
+
+      // Al finalizar, los que faltan quedan ausentes y no se pisa lo ya marcado.
+      await api('patch', `/sesiones/${id}/estado`, 'docente').send({ estado: 'FINALIZADA' })
+      const fin = await api('get', ruta, 'docente')
+      expect((fin.body as Fila[]).find((a) => a.idMatricula === 4)?.estado).toBe('TARDANZA')
+      expect((fin.body as Fila[]).find((a) => a.idMatricula === 5)?.estado).toBe('AUSENTE')
+      expect(buscar(await api('get', '/cursos/2/asistencias', 'docente'))).toMatchObject({
+        sinMarcar: 0,
+      })
+
+      await api('patch', `/sesiones/${id}/estado`, 'docente').send({ estado: 'CANCELADA' })
+      expect((await marcar(4, 'PRESENTE')).status).toBe(409)
+      expect(buscar(await api('get', '/cursos/2/asistencias', 'docente'))).toBeUndefined()
+      expect((await api('get', '/cursos/2/asistencias', 'ana')).status).toBe(403)
+    })
+  })
+
   describe('catálogo y cursos', () => {
     it('lista solo cursos publicados o en curso, con filtros', async () => {
       const r = await api('get', '/cursos')
