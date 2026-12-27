@@ -92,6 +92,46 @@ describe.skipIf(!URL_PRUEBAS)('API /api/v1 (MySQL)', () => {
       expect((await api('post', '/auth/refresh').set('Cookie', nueva)).status).toBe(401)
     })
 
+    it('cambia la contraseña con la actual y cierra las otras sesiones', async () => {
+      const correo = 'maria.salazar@correo.pe'
+      const otra = await api('post', '/auth/login').send({ correo, password: CLAVE })
+      const cookieOtra = otra.headers['set-cookie']![0]!.split(';')[0]!
+      const esta = await entrar('maria', correo)
+      const cookieEsta = esta.headers['set-cookie']![0]!.split(';')[0]!
+
+      const mala = await api('post', '/auth/cambiar-password', 'maria')
+        .set('Cookie', cookieEsta)
+        .send({ passwordActual: 'NoEsLaClave1', password: 'NuevaClave2027' })
+      expect(mala.status).toBe(422)
+      expect(mala.body.mensaje).toBe('La contraseña actual no es correcta')
+
+      const debil = await api('post', '/auth/cambiar-password', 'maria')
+        .set('Cookie', cookieEsta)
+        .send({ passwordActual: CLAVE, password: 'corta' })
+      expect(debil.status).toBe(422)
+
+      const ok = await api('post', '/auth/cambiar-password', 'maria')
+        .set('Cookie', cookieEsta)
+        .send({ passwordActual: CLAVE, password: 'NuevaClave2027' })
+      expect(ok.status, JSON.stringify(ok.body)).toBe(200)
+
+      // Sigue la sesión desde la que se cambió; la otra queda cerrada.
+      expect((await api('post', '/auth/refresh').set('Cookie', cookieEsta)).status).toBe(200)
+      expect((await api('post', '/auth/refresh').set('Cookie', cookieOtra)).status).toBe(401)
+      expect((await api('post', '/auth/login').send({ correo, password: CLAVE })).status).toBe(401)
+      expect(
+        (await api('post', '/auth/login').send({ correo, password: 'NuevaClave2027' })).status,
+      ).toBe(200)
+    })
+
+    it('no deja cambiar la contraseña sin sesión', async () => {
+      const r = await api('post', '/auth/cambiar-password').send({
+        passwordActual: CLAVE,
+        password: 'NuevaClave2027',
+      })
+      expect(r.status).toBe(401)
+    })
+
     it('registra estudiantes y valida documento y correo duplicados', async () => {
       const base = {
         nombres: 'Miguel Ángel',

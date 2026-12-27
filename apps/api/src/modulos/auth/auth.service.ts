@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
 import type {
+  CambiarPasswordApiInput,
   LoginInput,
   PerfilInput,
   RegistroApiInput,
@@ -9,7 +10,7 @@ import type {
   Usuario,
 } from '@escuela/shared'
 import * as argon2 from 'argon2'
-import { and, eq, gt } from 'drizzle-orm'
+import { and, eq, gt, ne } from 'drizzle-orm'
 import type { UsuarioToken } from '../../common/decoradores'
 import { ErrorApi, duplicado, validacion } from '../../common/errores'
 import { ENTORNO, type Entorno } from '../../config/entorno'
@@ -208,6 +209,38 @@ export class AuthService {
         .update(tokensRefresco)
         .set({ revocado: true })
         .where(eq(tokensRefresco.idUsuario, fila.idUsuario))
+    })
+  }
+
+  /**
+   * Cambia la contraseña del usuario conectado. Exige la actual y cierra las demás sesiones,
+   * pero conserva la del dispositivo desde el que se hizo el cambio.
+   */
+  async cambiarPassword(
+    usr: UsuarioToken,
+    { passwordActual, password }: CambiarPasswordApiInput,
+    tokenActual: string | undefined,
+  ) {
+    const [u] = await this.db
+      .select({ passwordHash: usuarios.passwordHash })
+      .from(usuarios)
+      .where(eq(usuarios.idUsuario, usr.idUsuario))
+    const ok = u ? await argon2.verify(u.passwordHash, passwordActual).catch(() => false) : false
+    if (!ok) throw validacion('La contraseña actual no es correcta')
+    await this.db.transaction(async (tx) => {
+      await tx
+        .update(usuarios)
+        .set({ passwordHash: await argon2.hash(password) })
+        .where(eq(usuarios.idUsuario, usr.idUsuario))
+      await tx
+        .update(tokensRefresco)
+        .set({ revocado: true })
+        .where(
+          and(
+            eq(tokensRefresco.idUsuario, usr.idUsuario),
+            ...(tokenActual ? [ne(tokensRefresco.tokenHash, sha256(tokenActual))] : []),
+          ),
+        )
     })
   }
 

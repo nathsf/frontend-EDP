@@ -1,4 +1,5 @@
 import type {
+  CambiarPasswordApiInput,
   ConsultaDocumento,
   LoginInput,
   PerfilInput,
@@ -43,6 +44,12 @@ export function useRegistro() {
 export function useRecuperar() {
   return useMutation({
     mutationFn: (datos: { correo: string }) => http.post('/auth/recuperar', datos),
+  })
+}
+
+export function useCambiarPassword() {
+  return useMutation({
+    mutationFn: (datos: CambiarPasswordApiInput) => http.post('/auth/cambiar-password', datos),
   })
 }
 

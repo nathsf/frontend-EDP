@@ -1,12 +1,15 @@
 import { type PerfilInput, perfilSchema } from '@escuela/shared'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { createFileRoute } from '@tanstack/react-router'
+import { KeyRoundIcon } from 'lucide-react'
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Alert, Field, PageHeader } from '@/components/ui/misc'
 import { useActualizarPerfil } from '@/features/auth/api'
+import { DialogCambiarPassword } from '@/features/auth/components/dialog-cambiar-password'
 import { CampoDocumento, ID_DNI } from '@/features/auth/components/campo-documento'
 import { useUsuario } from '@/features/auth/sesion'
 import { mensajeDeError } from '@/lib/api-client'
@@ -29,6 +32,7 @@ function Perfil() {
     },
   })
   const { errors } = form.formState
+  const [cambiarClave, setCambiarClave] = useState(false)
 
   return (
     <div className="max-w-2xl">
@@ -67,6 +71,18 @@ function Perfil() {
           </Button>
         </div>
       </form>
+
+      <section className="marco mt-6 flex flex-wrap items-center gap-4 p-6 sm:p-8">
+        <KeyRoundIcon className="size-7 text-primary" strokeWidth={1.1} />
+        <div className="mr-auto">
+          <h2 className="font-bold">Contraseña</h2>
+          <p className="text-sm text-white/55">Cámbiala cuando quieras; necesitas la actual.</p>
+        </div>
+        <Button variant="outline" onClick={() => setCambiarClave(true)}>
+          Cambiar contraseña
+        </Button>
+      </section>
+      {cambiarClave && <DialogCambiarPassword onClose={() => setCambiarClave(false)} />}
     </div>
   )
 }

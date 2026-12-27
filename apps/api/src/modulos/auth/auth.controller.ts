@@ -1,10 +1,12 @@
 import { Body, Controller, Get, HttpCode, Patch, Post, Req, Res } from '@nestjs/common'
 import {
+  cambiarPasswordApiSchema,
   loginSchema,
   perfilSchema,
   recuperarSchema,
   registroApiSchema,
   restablecerSchema,
+  type CambiarPasswordApiInput,
   type LoginInput,
   type PerfilInput,
   type RecuperarInput,
@@ -91,6 +93,17 @@ export class AuthController {
   @Patch('perfil')
   perfil(@UsuarioActual() usr: UsuarioToken, @Body(cuerpo(perfilSchema)) d: PerfilInput) {
     return this.auth.perfil(usr, d)
+  }
+
+  @Post('cambiar-password')
+  @HttpCode(200)
+  async cambiarPassword(
+    @UsuarioActual() usr: UsuarioToken,
+    @Body(cuerpo(cambiarPasswordApiSchema)) d: CambiarPasswordApiInput,
+    @Req() req: Request,
+  ) {
+    await this.auth.cambiarPassword(usr, d, req.cookies?.[COOKIE_REFRESCO])
+    return { ok: true }
   }
 
   private responder({ refresco, ...sesion }: SesionEmitida, res: Response) {
