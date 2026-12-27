@@ -11,6 +11,7 @@ pnpm --filter @escuela/api db:generate --name <cambio>   # después de editar sc
 - `0000_inicial.sql`: 28 tablas del modelo `escuela_digital` (usuarios y roles, cursos, programas, contenido, matrículas, sesiones y asistencia, evaluaciones e intentos, certificados, anuncios), los CHECK, los tokens de sesión y recuperación, los códigos de verificación y la auditoría.
 - `0001_consultas_identidad.sql`: caché de respuestas de RENIEC/SUNAT (apiperu.pe).
 - `0002_procedimientos_almacenados.sql`: procedimientos de matrícula, cupo, estados e intentos ([guía](../procedimientos.md)).
+- `0003_cronograma_pagos.sql`: plan de pagos por programa, cronogramas por estudiante, cuotas y pagos.
 
 Las reglas de cupo, prerrequisitos, estados, resultado de la matrícula e intentos están en procedimientos almacenados. La emisión y anulación de certificados y la calificación las hace el API, dentro de la misma transacción.
 

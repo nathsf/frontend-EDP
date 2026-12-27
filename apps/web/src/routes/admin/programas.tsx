@@ -17,12 +17,15 @@ import {
 import { Input, Textarea } from '@/components/ui/input'
 import { EmptyState, Field, PageHeader, Skeleton } from '@/components/ui/misc'
 import { programasAdminQuery, useProgramas } from '@/features/cursos/api'
+import { planesPagoQuery } from '@/features/pagos/api'
+import { PlanPrograma } from '@/features/pagos/components/plan-programa'
 import { mensajeDeError } from '@/lib/api-client'
 
 export const Route = createFileRoute('/admin/programas')({ component: Programas })
 
 function Programas() {
   const { data, isPending } = useQuery(programasAdminQuery)
+  const { data: planes } = useQuery(planesPagoQuery)
   const { eliminar } = useProgramas()
   const [dialogo, setDialogo] = useState<{ programa?: Programa } | null>(null)
 
@@ -92,6 +95,10 @@ function Programas() {
                   </li>
                 ))}
               </ul>
+              <PlanPrograma
+                programa={p}
+                plan={planes?.find((x) => x.idPrograma === p.idPrograma)}
+              />
             </article>
           ))}
         </div>

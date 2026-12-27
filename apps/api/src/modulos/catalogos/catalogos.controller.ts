@@ -7,7 +7,14 @@ import { duplicado, noEncontrado, reglaNegocio } from '../../common/errores'
 import { IdPipe } from '../../common/id.pipe'
 import { cuerpo } from '../../common/zod.pipe'
 import { DB, type Db } from '../../database/conexion'
-import { cursos, programas, tiposDocumento, usuarios } from '../../database/schema'
+import {
+  cronogramasPago,
+  cursos,
+  planesPago,
+  programas,
+  tiposDocumento,
+  usuarios,
+} from '../../database/schema'
 import { IdentidadService } from './identidad.service'
 
 @Controller()
@@ -120,6 +127,13 @@ export class CatalogosController {
       .from(cursos)
       .where(eq(cursos.idPrograma, id))) as [{ n: number }]
     if (n) throw reglaNegocio('Primero mueve los cursos de este programa a otro')
+    const [cobro] = await this.db
+      .select({ id: cronogramasPago.idCronograma })
+      .from(cronogramasPago)
+      .where(eq(cronogramasPago.idPrograma, id))
+      .limit(1)
+    if (cobro) throw reglaNegocio('La especialidad tiene cronogramas de pago')
+    await this.db.delete(planesPago).where(eq(planesPago.idPrograma, id))
     await this.db.delete(programas).where(eq(programas.idPrograma, id))
     return { ok: true }
   }

@@ -22,6 +22,13 @@
       "when": 1798333340574,
       "tag": "0002_procedimientos_almacenados",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1798333751346,
+      "tag": "0003_cronograma_pagos",
+      "breakpoints": true
     }
   ]
 }

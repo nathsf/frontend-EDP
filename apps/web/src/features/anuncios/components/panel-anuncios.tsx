@@ -9,24 +9,9 @@ import { Input, Textarea } from '@/components/ui/input'
 import { Field } from '@/components/ui/misc'
 import { mensajeDeError } from '@/lib/api-client'
 import { localLimaAIso } from '@/lib/fechas'
+import { leerImagen } from '@/lib/imagen'
 import { useCrearAnuncio } from '../api'
 import { ListaAnuncios } from './lista-anuncios'
-
-const LADO_MAXIMO = 1280
-
-/**
- * Reduce la imagen en el navegador antes de enviarla.
- * Con el API real se subirá el archivo a S3/R2 y se guardará su URL; el simulado guarda la data URL.
- */
-async function reducirImagen(archivo: File): Promise<string> {
-  const bitmap = await createImageBitmap(archivo)
-  const escala = Math.min(1, LADO_MAXIMO / Math.max(bitmap.width, bitmap.height))
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(bitmap.width * escala)
-  canvas.height = Math.round(bitmap.height * escala)
-  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  return canvas.toDataURL('image/jpeg', 0.82)
-}
 
 /** Formulario de anuncio (con imagen opcional) y lista del curso. Lo usan docentes y administradores. */
 export function PanelAnuncios({ idCurso }: { idCurso: number }) {
@@ -43,13 +28,10 @@ export function PanelAnuncios({ idCurso }: { idCurso: number }) {
     const archivo = e.target.files?.[0]
     e.target.value = ''
     if (!archivo) return
-    if (!archivo.type.startsWith('image/'))
-      return toast.error('Elige un archivo de imagen (JPG, PNG o WebP)')
-    if (archivo.size > 8 * 1024 * 1024) return toast.error('La imagen pesa más de 8 MB')
     try {
-      setImagen(await reducirImagen(archivo))
-    } catch {
-      toast.error('No se pudo leer la imagen')
+      setImagen(await leerImagen(archivo))
+    } catch (err) {
+      toast.error(mensajeDeError(err))
     }
   }
 

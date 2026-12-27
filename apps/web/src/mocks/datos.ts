@@ -2,6 +2,14 @@
  * Base de datos simulada en memoria (solo desarrollo, VITE_API_MOCK=true).
  * Imita las tablas de escuela_digital_v2_corregido.sql con datos de ejemplo.
  */
+import {
+  hoyEnLima,
+  planificarCuotas,
+  type EstadoCronograma,
+  type EstadoPago,
+  type MedioPago,
+  type PlanPago,
+} from '@escuela/shared'
 import type {
   EstadoAsistencia,
   EstadoCertificado,
@@ -197,6 +205,36 @@ export interface Db {
     fechaPublicacion: string
     fechaExpiracion: string | null
     imagenUrl: string | null
+  }[]
+  planesPago: PlanPago[]
+  cronogramas: {
+    idCronograma: number
+    idPrograma: number
+    idEstudiante: number
+    estado: EstadoCronograma
+    fechaCreacion: string
+  }[]
+  cuotas: {
+    idCuota: number
+    idCronograma: number
+    numero: number
+    monto: number
+    fechaVencimiento: string
+  }[]
+  pagos: {
+    idPago: number
+    idCuota: number
+    monto: number
+    medio: MedioPago
+    numeroOperacion: string | null
+    fechaPago: string
+    comprobanteUrl: string | null
+    estado: EstadoPago
+    observacion: string | null
+    registradoPor: number
+    fechaRegistro: string
+    revisadoPor: number | null
+    fechaRevision: string | null
   }[]
 }
 
@@ -427,6 +465,13 @@ export function crearDbInicial(): Db {
         estado: 'EMITIDO',
       },
     ],
+    planesPago: [
+      { idPrograma: 1, montoMatricula: 100, precio: 1200, numeroCuotas: 4 },
+      { idPrograma: 2, montoMatricula: 80, precio: 600, numeroCuotas: 3 },
+    ],
+    cronogramas: [],
+    cuotas: [],
+    pagos: [],
     anuncios: [
       {
         idAnuncio: 1,
@@ -815,6 +860,12 @@ export function crearDbInicial(): Db {
     ],
   })
 
+  // Un caso de cada situación: al día, atrasado, con pago por verificar y pagado por completo.
+  cronograma(db, 1, 1, 1, -55, [0, 0])
+  cronograma(db, 2, 1, 4, -70, [0, 6])
+  cronograma(db, 3, 2, 2, -28, [0], { medio: 'YAPE', numeroOperacion: '08841527' })
+  cronograma(db, 4, 2, 3, -100, [0, 0, 0, 0])
+
   return db
 }
 
@@ -895,4 +946,54 @@ function ses(
     urlGrabacion,
     grabacionVisible,
   }
+}
+
+/**
+ * Cronograma de ejemplo cuyo primer vencimiento fue hace `-dias`. `pagadas` trae, por cada cuota
+ * pagada, los días de atraso con que se pagó; `porVerificar` informa el pago de la siguiente.
+ */
+function cronograma(
+  db: Db,
+  idCronograma: number,
+  idPrograma: number,
+  idEstudiante: number,
+  dias: number,
+  pagadas: number[],
+  porVerificar?: { medio: MedioPago; numeroOperacion: string },
+) {
+  const plan = db.planesPago.find((p) => p.idPrograma === idPrograma)!
+  db.cronogramas.push({
+    idCronograma,
+    idPrograma,
+    idEstudiante,
+    estado: 'VIGENTE',
+    fechaCreacion: enDias(dias),
+  })
+  const idUsuario = db.estudiantes.find((e) => e.idEstudiante === idEstudiante)!.idUsuario
+  const primero = hoyEnLima(new Date(enDias(dias)))
+  planificarCuotas(plan, primero).forEach((c, i) => {
+    const idCuota = db.cuotas.length + 1
+    db.cuotas.push({ idCuota, idCronograma, ...c })
+    const atraso = pagadas[i]
+    const enRevision = i === pagadas.length ? porVerificar : undefined
+    if (atraso === undefined && !enRevision) return
+    const pagado = new Date(Date.parse(`${c.fechaVencimiento}T17:00:00Z`) + (atraso ?? 0) * DIA)
+    const fecha = new Date(Math.min(pagado.getTime(), ahora()))
+    db.pagos.push({
+      idPago: db.pagos.length + 1,
+      idCuota,
+      monto: c.monto,
+      medio: 'TRANSFERENCIA',
+      numeroOperacion: String(730_000 + idCuota * 137),
+      fechaPago: hoyEnLima(fecha),
+      comprobanteUrl: null,
+      estado: enRevision ? 'POR_VERIFICAR' : 'VERIFICADO',
+      observacion: null,
+      registradoPor: idUsuario,
+      fechaRegistro: fecha.toISOString(),
+      revisadoPor: enRevision ? null : 1,
+      fechaRevision: enRevision ? null : fecha.toISOString(),
+      ...enRevision,
+    })
+  })
 }

@@ -7,6 +7,7 @@ import {
   LayersIcon,
   LayoutDashboardIcon,
   UsersIcon,
+  WalletIcon,
 } from 'lucide-react'
 import { LayoutApp } from '@/components/layout/layout-app'
 import { exigirRol } from '@/lib/guards'
@@ -22,6 +23,7 @@ export const Route = createFileRoute('/admin')({
         { to: '/admin/programas', label: 'Programas', icon: LayersIcon },
         { to: '/admin/cursos', label: 'Cursos', icon: BookOpenIcon },
         { to: '/admin/matriculas', label: 'Matrículas', icon: ClipboardListIcon },
+        { to: '/admin/pagos', label: 'Pagos', icon: WalletIcon },
         { to: '/admin/certificados', label: 'Certificados', icon: AwardIcon },
         { to: '/admin/tipos-documento', label: 'Tipos de documento', icon: IdCardIcon },
       ]}

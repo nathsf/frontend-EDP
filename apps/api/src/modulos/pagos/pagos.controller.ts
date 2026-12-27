@@ -1,0 +1,102 @@
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put } from '@nestjs/common'
+import {
+  generarCronogramasSchema,
+  planPagoFormSchema,
+  registrarPagoSchema,
+  reprogramarCuotaSchema,
+  revisarPagoSchema,
+  type GenerarCronogramasInput,
+  type PlanPagoFormInput,
+  type RegistrarPagoInput,
+  type ReprogramarCuotaInput,
+  type RevisarPagoInput,
+} from '@escuela/shared'
+import { Roles, UsuarioActual, type UsuarioToken } from '../../common/decoradores'
+import { IdPipe } from '../../common/id.pipe'
+import { cuerpo } from '../../common/zod.pipe'
+import { PagosService } from './pagos.service'
+
+@Controller()
+export class PagosController {
+  constructor(private readonly pagos: PagosService) {}
+
+  @Roles('ADMIN')
+  @Get('admin/planes-pago')
+  planes() {
+    return this.pagos.planes()
+  }
+
+  @Roles('ADMIN')
+  @Put('programas/:id/plan-pago')
+  guardarPlan(
+    @Param('id', IdPipe) id: number,
+    @Body(cuerpo(planPagoFormSchema)) d: PlanPagoFormInput,
+  ) {
+    return this.pagos.guardarPlan(id, d)
+  }
+
+  /** Genera el cronograma de varios estudiantes; devuelve el resultado de cada uno. */
+  @Roles('ADMIN')
+  @Post('programas/:id/cronogramas')
+  generar(
+    @Param('id', IdPipe) id: number,
+    @Body(cuerpo(generarCronogramasSchema)) d: GenerarCronogramasInput,
+  ) {
+    return this.pagos.generar(id, d)
+  }
+
+  @Roles('ADMIN')
+  @Get('cronogramas')
+  listar() {
+    return this.pagos.listar()
+  }
+
+  @Roles('ESTUDIANTE')
+  @Get('mis-cronogramas')
+  mios(@UsuarioActual() usr: UsuarioToken) {
+    return this.pagos.mios(usr)
+  }
+
+  @Roles('ADMIN')
+  @Post('cronogramas/:id/anular')
+  @HttpCode(200)
+  anular(@Param('id', IdPipe) id: number) {
+    return this.pagos.anular(id)
+  }
+
+  @Roles('ADMIN')
+  @Patch('cuotas/:id')
+  reprogramar(
+    @Param('id', IdPipe) id: number,
+    @Body(cuerpo(reprogramarCuotaSchema)) d: ReprogramarCuotaInput,
+  ) {
+    return this.pagos.reprogramar(id, d.fechaVencimiento)
+  }
+
+  @Roles('ADMIN', 'ESTUDIANTE')
+  @Post('cuotas/:id/pagos')
+  registrar(
+    @Param('id', IdPipe) id: number,
+    @UsuarioActual() usr: UsuarioToken,
+    @Body(cuerpo(registrarPagoSchema)) d: RegistrarPagoInput,
+  ) {
+    return this.pagos.registrar(usr, id, d)
+  }
+
+  @Roles('ADMIN')
+  @Post('pagos/:id/revisar')
+  @HttpCode(200)
+  revisar(
+    @Param('id', IdPipe) id: number,
+    @UsuarioActual() usr: UsuarioToken,
+    @Body(cuerpo(revisarPagoSchema)) d: RevisarPagoInput,
+  ) {
+    return this.pagos.revisar(usr, id, d)
+  }
+
+  @Roles('ADMIN', 'ESTUDIANTE')
+  @Get('pagos/:id/comprobante')
+  comprobante(@Param('id', IdPipe) id: number, @UsuarioActual() usr: UsuarioToken) {
+    return this.pagos.comprobante(usr, id)
+  }
+}
