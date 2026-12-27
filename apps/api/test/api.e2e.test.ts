@@ -232,13 +232,35 @@ describe.skipIf(!URL_PRUEBAS)('API /api/v1 (MySQL)', () => {
       const bim2 = r.body.find((c: { codigo: string }) => c.codigo === 'BIM-2')
       expect(bim2).toMatchObject({
         programa: { nombre: 'Especialización BIM' },
-        matriculasActivas: 2,
+        cupoLleno: false,
         prerrequisitos: [{ codigo: 'BIM-1' }],
       })
       expect(bim2.docentes).toHaveLength(2)
       const asinc = await api('get', '/cursos?modalidad=ASINCRONO')
       expect(asinc.body.map((c: { codigo: string }) => c.codigo)).toEqual(['ACAD-2D'])
       expect((await api('get', '/cursos/codigo/MSP-OBRA')).status).toBe(404)
+    })
+
+    it('envía las cifras de cupos solo a docentes y admins', async () => {
+      const rutas = ['/cursos', '/cursos/codigo/BIM-2']
+      for (const ruta of rutas) {
+        for (const quien of [undefined, 'ana', 'docente', 'admin']) {
+          const { body } = await api('get', ruta, quien)
+          const c = Array.isArray(body) ? body.find((x) => x.codigo === 'BIM-2') : body
+          expect(c.cupoLleno).toBe(false)
+          if (quien === 'docente' || quien === 'admin') {
+            expect(c).toMatchObject({ matriculasActivas: 2, capacidadMaxima: expect.any(Number) })
+          } else {
+            expect(c).not.toHaveProperty('matriculasActivas')
+            expect(c).not.toHaveProperty('capacidadMaxima')
+          }
+        }
+      }
+      // El aula del estudiante tampoco las recibe.
+      const aula = await api('get', '/cursos/2', 'ana')
+      expect(aula.status).toBe(200)
+      expect(aula.body).not.toHaveProperty('matriculasActivas')
+      expect(aula.body).not.toHaveProperty('capacidadMaxima')
     })
 
     it('no publica un curso sin docente, módulo ni lección', async () => {
@@ -284,6 +306,10 @@ describe.skipIf(!URL_PRUEBAS)('API /api/v1 (MySQL)', () => {
       expect(ok.body).toMatchObject({ estado: 'ACTIVA', curso: { codigo: 'ACAD-2D' } })
       const lleno = await api('post', '/matriculas', 'diego').send({ idCurso: 3 })
       expect(lleno.body.codigo).toBe('CUPO_LLENO')
+      // El estudiante se entera de que está lleno, sin cifras.
+      const visto = await api('get', '/cursos/codigo/ACAD-2D', 'diego')
+      expect(visto.body.cupoLleno).toBe(true)
+      expect(visto.body).not.toHaveProperty('capacidadMaxima')
     })
 
     it('no deja pasar el cupo con matrículas simultáneas', async () => {

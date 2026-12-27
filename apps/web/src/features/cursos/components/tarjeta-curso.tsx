@@ -1,14 +1,23 @@
-import { type Curso, etiqueta } from '@escuela/shared'
+import { type CursoCatalogo, etiqueta, puedeVerCupos } from '@escuela/shared'
 import { Link } from '@tanstack/react-router'
 import { ArrowUpRightIcon } from 'lucide-react'
+import { useUsuario } from '@/features/auth/sesion'
 import { formatoFecha } from '@/lib/fechas'
 
-export function cuposLibres(c: Pick<Curso, 'capacidadMaxima' | 'matriculasActivas'>) {
-  return Math.max(0, c.capacidadMaxima - c.matriculasActivas)
+/** Cifras de cupos, solo para docentes y admins; null para estudiantes y visitantes. */
+export function useCupos(c: CursoCatalogo) {
+  const usuario = useUsuario()
+  if (!puedeVerCupos(usuario?.roles)) return null
+  if (c.capacidadMaxima === undefined || c.matriculasActivas === undefined) return null
+  return {
+    libres: Math.max(0, c.capacidadMaxima - c.matriculasActivas),
+    matriculados: c.matriculasActivas,
+    capacidad: c.capacidadMaxima,
+  }
 }
 
-export function TarjetaCurso({ curso }: { curso: Curso }) {
-  const libres = cuposLibres(curso)
+export function TarjetaCurso({ curso }: { curso: CursoCatalogo }) {
+  const cupos = useCupos(curso)
   return (
     <Link
       to="/cursos/$codigo"
@@ -40,12 +49,12 @@ export function TarjetaCurso({ curso }: { curso: Curso }) {
           <dt className="text-white/45">Cupos</dt>
           <dd
             className={
-              libres === 0
+              curso.cupoLleno
                 ? 'mt-0.5 font-medium text-destructive'
                 : 'mt-0.5 font-medium text-primary'
             }
           >
-            {libres === 0 ? 'Agotado' : `${libres} libres`}
+            {curso.cupoLleno ? 'Agotado' : cupos ? `${cupos.libres} libres` : 'Disponibles'}
           </dd>
         </div>
       </dl>

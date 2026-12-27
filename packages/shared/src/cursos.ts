@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ESTADOS_CURSO, MODALIDADES_CURSO, NIVELES_CURSO, TIPOS_LECCION } from './enums'
+import { ESTADOS_CURSO, MODALIDADES_CURSO, NIVELES_CURSO, TIPOS_LECCION, type Rol } from './enums'
 
 export const docenteResumenSchema = z.object({
   idDocente: z.number().int(),
@@ -26,12 +26,33 @@ export const cursoSchema = z.object({
   imagenUrl: z.string().nullable(),
   programa: z.object({ idPrograma: z.number().int(), nombre: z.string() }).nullable(),
   matriculasActivas: z.number().int(),
+  /** Ya no quedan cupos. Es lo único sobre cupos que ve quien no es docente ni admin. */
+  cupoLleno: z.boolean(),
   prerrequisitos: z.array(
     z.object({ idCurso: z.number().int(), codigo: z.string(), nombre: z.string() }),
   ),
   docentes: z.array(docenteResumenSchema.extend({ esResponsable: z.boolean() })),
 })
 export type Curso = z.infer<typeof cursoSchema>
+
+/** Curso tal como sale en el catálogo: las cifras de cupos solo llegan a docentes y admins. */
+export const cursoCatalogoSchema = cursoSchema.partial({
+  capacidadMaxima: true,
+  matriculasActivas: true,
+})
+export type CursoCatalogo = z.infer<typeof cursoCatalogoSchema>
+
+/** Solo docentes y admins ven cuántos cupos hay; estudiantes y visitantes, no. */
+export function puedeVerCupos(roles: readonly Rol[] | undefined): boolean {
+  return !!roles?.some((r) => r === 'DOCENTE' || r === 'ADMIN')
+}
+
+/** Quita las cifras de cupos si quien consulta no puede verlas. */
+export function cursoSegunRol(curso: Curso, roles: readonly Rol[] | undefined): CursoCatalogo {
+  if (puedeVerCupos(roles)) return curso
+  const { capacidadMaxima: _c, matriculasActivas: _m, ...resto } = curso
+  return resto
+}
 
 export const cursoFormSchema = z
   .object({

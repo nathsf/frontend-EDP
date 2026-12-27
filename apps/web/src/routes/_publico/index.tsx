@@ -1,4 +1,4 @@
-import { type Curso, MODALIDADES_CURSO, NIVELES_CURSO, etiqueta } from '@escuela/shared'
+import { type CursoCatalogo, MODALIDADES_CURSO, NIVELES_CURSO, etiqueta } from '@escuela/shared'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { SearchIcon } from 'lucide-react'
@@ -42,7 +42,7 @@ function Catalogo() {
     id: number | null
     nombre: string
     descripcion: string | null
-    cursos: Curso[]
+    cursos: CursoCatalogo[]
   }[] = []
   for (const c of cursos ?? []) {
     const id = c.programa?.idPrograma ?? null

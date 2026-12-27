@@ -1,6 +1,7 @@
 import type {
   AsignarDocentesInput,
   Curso,
+  CursoCatalogo,
   CursoFormInput,
   DocenteResumen,
   Programa,
@@ -19,14 +20,15 @@ export const catalogoQuery = (
   ).toString()
   return queryOptions({
     queryKey: ['cursos', 'catalogo', filtros],
-    queryFn: () => http.get<Curso[]>(`/cursos${qs ? `?${qs}` : ''}`),
+    queryFn: () => http.get<CursoCatalogo[]>(`/cursos${qs ? `?${qs}` : ''}`),
   })
 }
 export const cursoPorCodigoQuery = (codigo: string) =>
   queryOptions({
     queryKey: ['cursos', 'codigo', codigo],
-    queryFn: () => http.get<Curso>(`/cursos/codigo/${encodeURIComponent(codigo)}`),
+    queryFn: () => http.get<CursoCatalogo>(`/cursos/codigo/${encodeURIComponent(codigo)}`),
   })
+/** Curso de las áreas privadas. Al estudiante el API no le envía las cifras de cupos. */
 export const cursoQuery = (idCurso: number) =>
   queryOptions({
     queryKey: ['cursos', idCurso],
