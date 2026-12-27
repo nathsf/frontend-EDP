@@ -528,6 +528,8 @@ export const cronogramasPago = mysqlTable(
       .notNull()
       .references(() => estudiantes.idEstudiante),
     estado: mysqlEnum('estado', ESTADOS_CRONOGRAMA).notNull().default('VIGENTE'),
+    /** El administrador cerró el acceso a los cursos del programa por pagos pendientes. */
+    cursosDeshabilitados: boolean('cursos_deshabilitados').notNull().default(false),
     fechaCreacion: fechaHora('fecha_creacion').notNull().default(ahora()),
   },
   (t) => [index('ix_cronograma_estudiante').on(t.idEstudiante, t.idPrograma)],

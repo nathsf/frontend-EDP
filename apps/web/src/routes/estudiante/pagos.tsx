@@ -7,6 +7,7 @@ import { EstadoBadge } from '@/components/estado-badge'
 import { Button } from '@/components/ui/button'
 import { Alert, EmptyState, PageHeader, Skeleton } from '@/components/ui/misc'
 import { misCronogramasQuery } from '@/features/pagos/api'
+import { AvisoCronograma } from '@/features/pagos/components/aviso-pagos'
 import { ResumenCronograma, TablaCuotas } from '@/features/pagos/components/cronograma'
 import { DialogPago } from '@/features/pagos/components/dialog-pago'
 import { mensajeDeError } from '@/lib/api-client'
@@ -39,6 +40,9 @@ function MisPagos() {
               <div className="mb-4 flex flex-wrap items-center gap-3">
                 <h2 className="text-lg font-bold">{c.programa.nombre}</h2>
                 <EstadoBadge estado={c.situacion} />
+              </div>
+              <div className="mb-4 empty:hidden">
+                <AvisoCronograma c={c} />
               </div>
               <ResumenCronograma c={c} />
               <div className="mt-4">

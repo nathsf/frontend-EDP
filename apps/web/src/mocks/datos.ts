@@ -212,6 +212,7 @@ export interface Db {
     idPrograma: number
     idEstudiante: number
     estado: EstadoCronograma
+    cursosDeshabilitados: boolean
     fechaCreacion: string
   }[]
   cuotas: {
@@ -967,6 +968,7 @@ function cronograma(
     idPrograma,
     idEstudiante,
     estado: 'VIGENTE',
+    cursosDeshabilitados: false,
     fechaCreacion: enDias(dias),
   })
   const idUsuario = db.estudiantes.find((e) => e.idEstudiante === idEstudiante)!.idUsuario

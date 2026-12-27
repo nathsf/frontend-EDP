@@ -98,12 +98,16 @@ export const cronogramaSchema = z.object({
   estudiante: z.string(),
   estado: z.enum(ESTADOS_CRONOGRAMA),
   situacion: z.enum(SITUACIONES_CRONOGRAMA),
+  /** Lo activa y desactiva el administrador a mano; nunca cambia solo por un atraso. */
+  cursosDeshabilitados: z.boolean(),
   fechaCreacion: z.string(),
   total: z.number(),
   pagado: z.number(),
   /** Lo que falta pagar, incluido lo atrasado y lo que está en revisión. */
   saldo: z.number(),
   atrasado: z.number(),
+  /** Días de atraso de la cuota vencida más antigua; 0 si no debe nada vencido. */
+  diasAtraso: z.number().int(),
   cuotasPagadas: z.number().int(),
   proximoVencimiento: z.string().nullable(),
   cuotas: z.array(cuotaSchema),
@@ -146,6 +150,12 @@ export type RevisarPagoInput = z.infer<typeof revisarPagoSchema>
 
 export const reprogramarCuotaSchema = z.object({ fechaVencimiento: fechaSchema })
 export type ReprogramarCuotaInput = z.infer<typeof reprogramarCuotaSchema>
+
+export const accesoCursosSchema = z.object({ cursosDeshabilitados: z.boolean() })
+export type AccesoCursosInput = z.infer<typeof accesoCursosSchema>
+
+/** Plazo que se le avisa al estudiante atrasado antes de deshabilitar sus cursos. */
+export const DIAS_PLAZO_ATRASO = 2
 
 // ---- Cálculos que comparten el API, el API simulado y la vista previa ----
 
@@ -215,7 +225,12 @@ export function evaluarCuota(
 export function armarCronograma(
   base: Pick<
     Cronograma,
-    'idCronograma' | 'programa' | 'idEstudiante' | 'estudiante' | 'fechaCreacion'
+    | 'idCronograma'
+    | 'programa'
+    | 'idEstudiante'
+    | 'estudiante'
+    | 'fechaCreacion'
+    | 'cursosDeshabilitados'
   > & { estado: EstadoCronograma },
   cuotas: Omit<Cuota, 'estado' | 'diasAtraso'>[],
   hoy: string = hoyEnLima(),
@@ -246,6 +261,10 @@ export function armarCronograma(
     pagado: montos('PAGADA'),
     saldo,
     atrasado,
+    diasAtraso: Math.max(
+      0,
+      ...evaluadas.filter((c) => c.estado === 'VENCIDA').map((c) => c.diasAtraso),
+    ),
     cuotasPagadas: evaluadas.filter((c) => c.estado === 'PAGADA').length,
     proximoVencimiento: porPagar[0] ?? null,
     cuotas: evaluadas,

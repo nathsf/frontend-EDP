@@ -179,6 +179,7 @@ export const ETIQUETAS: Record<string, string> = {
   AL_DIA: 'Al día',
   ATRASADO: 'Atrasado',
   COMPLETO: 'Pagado por completo',
+  DESHABILITADOS: 'Cursos deshabilitados',
 }
 
 /** "Examen enviado", "Tarea enviada"…: concuerda con el género del tipo de evaluación. */

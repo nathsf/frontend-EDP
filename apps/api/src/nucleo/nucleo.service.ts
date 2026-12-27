@@ -6,6 +6,7 @@ import { noEncontrado, sinPermiso } from '../common/errores'
 import { iso, isoONulo } from '../common/fechas'
 import { DB, type Db, type DbOTx } from '../database/conexion'
 import {
+  cronogramasPago,
   cursoDocentes,
   cursoPrerrequisitos,
   cursos,
@@ -264,7 +265,44 @@ export class NucleoService {
     return asign
   }
 
-  /** Matrícula del usuario en el curso (en cualquier estado), o 403. */
+  /** Pares estudiante-curso cerrados por el administrador por pagos pendientes de la especialidad. */
+  async cursosDeshabilitados(idsEstudiantes: number[], db: DbOTx = this.db) {
+    if (!idsEstudiantes.length) return []
+    return db
+      .select({ idEstudiante: cronogramasPago.idEstudiante, idCurso: cursos.idCurso })
+      .from(cronogramasPago)
+      .innerJoin(cursos, eq(cursos.idPrograma, cronogramasPago.idPrograma))
+      .where(
+        and(
+          inArray(cronogramasPago.idEstudiante, [...new Set(idsEstudiantes)]),
+          eq(cronogramasPago.estado, 'VIGENTE'),
+          eq(cronogramasPago.cursosDeshabilitados, true),
+        ),
+      )
+  }
+
+  async exigirCursoHabilitado(idEstudiante: number, idCurso: number, db: DbOTx = this.db) {
+    const cerrados = await this.cursosDeshabilitados([idEstudiante], db)
+    if (cerrados.some((c) => c.idCurso === idCurso)) {
+      throw sinPermiso(
+        'Este curso está deshabilitado por pagos pendientes de la especialidad. Revisa "Mis pagos".',
+      )
+    }
+  }
+
+  /** Matrículas activas del estudiante en cursos a los que puede entrar. */
+  async matriculasConAcceso(idEstudiante: number, db: DbOTx = this.db): Promise<MatriculaFila[]> {
+    const [filas, cerrados] = await Promise.all([
+      db
+        .select()
+        .from(matriculas)
+        .where(and(eq(matriculas.idEstudiante, idEstudiante), eq(matriculas.estado, 'ACTIVA'))),
+      this.cursosDeshabilitados([idEstudiante], db),
+    ])
+    return filas.filter((m) => !cerrados.some((c) => c.idCurso === m.idCurso))
+  }
+
+  /** Matrícula del usuario en el curso (en cualquier estado); 403 si no hay o está deshabilitado. */
   async matriculaDe(
     idUsuario: number,
     idCurso: number,
@@ -276,6 +314,7 @@ export class NucleoService {
       .innerJoin(estudiantes, eq(estudiantes.idEstudiante, matriculas.idEstudiante))
       .where(and(eq(estudiantes.idUsuario, idUsuario), eq(matriculas.idCurso, idCurso)))
     if (!m) throw sinPermiso('No estás matriculado en este curso')
+    await this.exigirCursoHabilitado(m.m.idEstudiante, idCurso, db)
     return m.m
   }
 
@@ -333,7 +372,7 @@ export class NucleoService {
 
   async aMatriculas(filas: MatriculaFila[], db: DbOTx = this.db): Promise<Matricula[]> {
     if (!filas.length) return []
-    const [nombres, cursosFilas, avance] = await Promise.all([
+    const [nombres, cursosFilas, avance, cerrados] = await Promise.all([
       this.nombresEstudiantes(
         filas.map((m) => m.idEstudiante),
         db,
@@ -348,6 +387,10 @@ export class NucleoService {
           ),
         ),
       this.avances(filas, db),
+      this.cursosDeshabilitados(
+        filas.map((m) => m.idEstudiante),
+        db,
+      ),
     ])
     return filas.map((m) => {
       const c = cursosFilas.find((x) => x.idCurso === m.idCurso)!
@@ -363,6 +406,9 @@ export class NucleoService {
         resultado: m.resultado,
         fechaFinalizacion: isoONulo(m.fechaFinalizacion),
         porcentajeAvance: avance.get(m.idMatricula) ?? 0,
+        deshabilitadaPorPago: cerrados.some(
+          (x) => x.idEstudiante === m.idEstudiante && x.idCurso === m.idCurso,
+        ),
       }
     })
   }

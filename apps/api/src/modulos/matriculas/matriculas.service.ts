@@ -25,6 +25,7 @@ export class MatriculasService {
 
   async autoMatricula(usr: UsuarioToken, idCurso: number) {
     const est = await this.nucleo.exigirEstudiante(usr.idUsuario)
+    await this.nucleo.exigirCursoHabilitado(est.idEstudiante, idCurso)
     const id = await this.db.transaction((tx) =>
       matricularEstudiante(tx, { idEstudiante: est.idEstudiante, idCurso, porAdmin: false }),
     )
@@ -133,6 +134,7 @@ export class MatriculasService {
     const m = await this.nucleo.matriculaPorId(idMatricula).catch(() => null)
     const est = await this.nucleo.estudianteDe(usr.idUsuario)
     if (!m || m.idEstudiante !== est?.idEstudiante) throw noEncontrado('Matrícula no encontrada')
+    await this.nucleo.exigirCursoHabilitado(m.idEstudiante, m.idCurso)
     return m
   }
 

@@ -12,6 +12,7 @@ pnpm --filter @escuela/api db:generate --name <cambio>   # después de editar sc
 - `0001_consultas_identidad.sql`: caché de respuestas de RENIEC/SUNAT (apiperu.pe).
 - `0002_procedimientos_almacenados.sql`: procedimientos de matrícula, cupo, estados e intentos ([guía](../procedimientos.md)).
 - `0003_cronograma_pagos.sql`: plan de pagos por programa, cronogramas por estudiante, cuotas y pagos.
+- `0004_acceso_cursos_pago.sql`: marca para deshabilitar a mano los cursos de una especialidad por pagos pendientes.
 
 Las reglas de cupo, prerrequisitos, estados, resultado de la matrícula e intentos están en procedimientos almacenados. La emisión y anulación de certificados y la calificación las hace el API, dentro de la misma transacción.
 

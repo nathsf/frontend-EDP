@@ -47,6 +47,7 @@ describe.skipIf(!URL_PRUEBAS)('pagos de especialidades (MySQL)', () => {
       ['docente', 'docente@escueladigital.pe'],
       ['ana', 'estudiante@escueladigital.pe'],
       ['jorge', 'jorge.huanca@correo.pe'],
+      ['diego', 'diego.fernandez@correo.pe'],
     ] as const) {
       const r = await request(app.getHttpServer())
         .post('/api/v1/auth/login')
@@ -175,6 +176,45 @@ describe.skipIf(!URL_PRUEBAS)('pagos de especialidades (MySQL)', () => {
       observacion: 'Registrado por error',
     })
     expect(r.body).toMatchObject({ situacion: 'AL_DIA', cuotasPagadas: 2 })
+  })
+
+  it('el atraso no cierra los cursos; el admin los deshabilita y habilita a mano', async () => {
+    const c = await cronogramaDe(4, 1)
+    expect(c).toMatchObject({ situacion: 'ATRASADO', cursosDeshabilitados: false })
+    expect(c.diasAtraso).toBeGreaterThan(2)
+    // Diego lleva BIM 2 (curso 2, matrícula 5).
+    const codigos = async () => {
+      const [curso, evs, progreso] = await Promise.all(
+        ['/cursos/2', '/cursos/2/evaluaciones', '/matriculas/5/progreso'].map((r) =>
+          api('get', r, 'diego'),
+        ),
+      )
+      return [curso!.status, evs!.status, progreso!.status]
+    }
+    const agenda = async () =>
+      (await api('get', '/mi-agenda', 'diego')).body.length +
+      (await api('get', '/mis-sesiones', 'diego')).body.length
+    const matricula = async () =>
+      (await api('get', '/mis-matriculas', 'diego')).body.find(
+        (m: { idCurso: number }) => m.idCurso === 2,
+      )
+    expect(await codigos()).toEqual([200, 200, 200])
+    expect(await agenda()).toBeGreaterThan(0)
+
+    const ruta = `/cronogramas/${c.idCronograma}/acceso`
+    const cerrar = { cursosDeshabilitados: true }
+    expect((await api('patch', ruta, 'diego').send(cerrar)).status).toBe(403)
+    const r = await api('patch', ruta, 'admin').send(cerrar)
+    expect(r.body.cursosDeshabilitados).toBe(true)
+    expect(await codigos()).toEqual([403, 403, 403])
+    expect(await agenda()).toBe(0)
+    expect(await matricula()).toMatchObject({ estado: 'ACTIVA', deshabilitadaPorPago: true })
+    // Ana, del mismo curso y al día, sigue entrando.
+    expect((await api('get', '/cursos/2', 'ana')).status).toBe(200)
+
+    await api('patch', ruta, 'admin').send({ cursosDeshabilitados: false })
+    expect(await codigos()).toEqual([200, 200, 200])
+    expect(await matricula()).toMatchObject({ deshabilitadaPorPago: false })
   })
 
   it('reprogramar una cuota vencida pone al día; la pagada no se mueve', async () => {

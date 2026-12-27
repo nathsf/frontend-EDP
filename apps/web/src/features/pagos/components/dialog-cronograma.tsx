@@ -12,9 +12,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Field } from '@/components/ui/misc'
+import { Alert, Field } from '@/components/ui/misc'
 import { mensajeDeError } from '@/lib/api-client'
-import { useAnularCronograma, useReprogramarCuota, useRevisarPago } from '../api'
+import { useAnularCronograma, useCambiarAcceso, useReprogramarCuota, useRevisarPago } from '../api'
 import { ResumenCronograma, TablaCuotas } from './cronograma'
 import { DialogPago } from './dialog-pago'
 import { DialogRechazo } from './dialog-rechazo'
@@ -24,11 +24,13 @@ type Accion =
   | { tipo: 'mover'; cuota: Cuota }
   | { tipo: 'rechazar'; pago: Pago }
   | { tipo: 'anular' }
+  | { tipo: 'deshabilitar' }
 
 /** Detalle del cronograma de un estudiante con las acciones del administrador. */
 export function DialogCronograma({ c, onClose }: { c: Cronograma; onClose: () => void }) {
   const [accion, setAccion] = useState<Accion | null>(null)
   const revisar = useRevisarPago()
+  const acceso = useCambiarAcceso()
   const cerrar = () => setAccion(null)
 
   return (
@@ -41,6 +43,12 @@ export function DialogCronograma({ c, onClose }: { c: Cronograma; onClose: () =>
             </DialogTitle>
             <DialogDescription>{c.programa.nombre}</DialogDescription>
           </DialogHeader>
+          {c.cursosDeshabilitados && c.estado === 'VIGENTE' && (
+            <Alert variant={c.atrasado > 0 ? 'destructive' : 'default'}>
+              Los cursos de esta especialidad están deshabilitados para el estudiante.
+              {c.atrasado === 0 && ' Ya no tiene cuotas vencidas: puedes habilitarlos.'}
+            </Alert>
+          )}
           <ResumenCronograma c={c} />
           <TablaCuotas
             cronograma={c}
@@ -105,6 +113,26 @@ export function DialogCronograma({ c, onClose }: { c: Cronograma; onClose: () =>
           />
           {c.estado === 'VIGENTE' && (
             <DialogFooter>
+              {c.cursosDeshabilitados ? (
+                <Button
+                  disabled={acceso.isPending}
+                  onClick={() =>
+                    acceso.mutate(
+                      { idCronograma: c.idCronograma, cursosDeshabilitados: false },
+                      {
+                        onSuccess: () => toast.success('Cursos habilitados'),
+                        onError: (e) => toast.error(mensajeDeError(e)),
+                      },
+                    )
+                  }
+                >
+                  Habilitar cursos
+                </Button>
+              ) : (
+                <Button variant="outline" onClick={() => setAccion({ tipo: 'deshabilitar' })}>
+                  Deshabilitar cursos
+                </Button>
+              )}
               <Button variant="destructive" onClick={() => setAccion({ tipo: 'anular' })}>
                 Anular cronograma
               </Button>
@@ -122,6 +150,7 @@ export function DialogCronograma({ c, onClose }: { c: Cronograma; onClose: () =>
       )}
       {accion?.tipo === 'rechazar' && <DialogRechazo pago={accion.pago} onClose={cerrar} />}
       {accion?.tipo === 'mover' && <DialogFecha cuota={accion.cuota} onClose={cerrar} />}
+      {accion?.tipo === 'deshabilitar' && <DialogDeshabilitar c={c} onClose={cerrar} />}
       {accion?.tipo === 'anular' && <DialogAnular c={c} onClose={cerrar} />}
     </>
   )
@@ -208,6 +237,46 @@ function DialogAnular({ c, onClose }: { c: Cronograma; onClose: () => void }) {
             }
           >
             Anular cronograma
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function DialogDeshabilitar({ c, onClose }: { c: Cronograma; onClose: () => void }) {
+  const acceso = useCambiarAcceso()
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Deshabilitar cursos</DialogTitle>
+          <DialogDescription>
+            {c.estudiante} no podrá entrar a los cursos de {c.programa.nombre} ni a sus clases y
+            evaluaciones hasta que los vuelvas a habilitar. Conserva su matrícula, avance y notas.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button
+            variant="destructive"
+            disabled={acceso.isPending}
+            onClick={() =>
+              acceso.mutate(
+                { idCronograma: c.idCronograma, cursosDeshabilitados: true },
+                {
+                  onSuccess: () => {
+                    toast.success('Cursos deshabilitados')
+                    onClose()
+                  },
+                  onError: (e) => toast.error(mensajeDeError(e)),
+                },
+              )
+            }
+          >
+            Deshabilitar cursos
           </Button>
         </DialogFooter>
       </DialogContent>

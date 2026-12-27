@@ -123,6 +123,17 @@ export class PagosService {
     return this.uno(idCronograma)
   }
 
+  async cambiarAcceso(idCronograma: number, cursosDeshabilitados: boolean) {
+    await this.db.transaction(async (tx) => {
+      await this.exigirVigente(tx, idCronograma)
+      await tx
+        .update(cronogramasPago)
+        .set({ cursosDeshabilitados })
+        .where(eq(cronogramasPago.idCronograma, idCronograma))
+    })
+    return this.uno(idCronograma)
+  }
+
   async reprogramar(idCuota: number, fechaVencimiento: string) {
     const { idCronograma } = await this.cuotaPorId(idCuota)
     await this.db.transaction(async (tx) => {
@@ -321,6 +332,7 @@ export class PagosService {
           idEstudiante: c.idEstudiante,
           estudiante: nombres.get(c.idEstudiante) ?? '—',
           estado: c.estado,
+          cursosDeshabilitados: c.cursosDeshabilitados,
           fechaCreacion: iso(c.fechaCreacion),
         },
         filasCuotas

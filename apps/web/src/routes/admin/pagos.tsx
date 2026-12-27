@@ -25,7 +25,7 @@ import { mensajeDeError } from '@/lib/api-client'
 import { formatoSoles } from '@/lib/dinero'
 import { formatoDia } from '@/lib/fechas'
 
-const FILTROS = ['POR_VERIFICAR', ...SITUACIONES_CRONOGRAMA] as const
+const FILTROS = ['POR_VERIFICAR', ...SITUACIONES_CRONOGRAMA, 'DESHABILITADOS'] as const
 
 export const Route = createFileRoute('/admin/pagos')({
   validateSearch: z.object({
@@ -59,7 +59,9 @@ function Pagos() {
       (!filtros.situacion ||
         (filtros.situacion === 'POR_VERIFICAR'
           ? enRevision(c) > 0
-          : c.situacion === filtros.situacion)) &&
+          : filtros.situacion === 'DESHABILITADOS'
+            ? c.estado === 'VIGENTE' && c.cursosDeshabilitados
+            : c.situacion === filtros.situacion)) &&
       (!q || c.estudiante.toLowerCase().includes(q)),
   )
   const detalle = todos.find((c) => c.idCronograma === abierto)
@@ -163,6 +165,14 @@ function Pagos() {
                     </TableCell>
                     <TableCell>
                       <EstadoBadge estado={c.situacion} />
+                      {c.situacion === 'ATRASADO' && (
+                        <p className="mt-1 text-xs text-destructive">
+                          {c.diasAtraso} {c.diasAtraso === 1 ? 'día' : 'días'} de atraso
+                        </p>
+                      )}
+                      {c.estado === 'VIGENTE' && c.cursosDeshabilitados && (
+                        <p className="mt-1 text-xs text-white/60">Cursos deshabilitados</p>
+                      )}
                       {enRevision(c) > 0 && (
                         <p className="mt-1 text-xs text-warning">{enRevision(c)} por verificar</p>
                       )}
