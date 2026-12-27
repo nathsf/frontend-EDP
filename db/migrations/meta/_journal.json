@@ -36,6 +36,13 @@
       "when": 1798336081890,
       "tag": "0004_acceso_cursos_pago",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1798339809358,
+      "tag": "0005_pagos_por_curso",
+      "breakpoints": true
     }
   ]
 }

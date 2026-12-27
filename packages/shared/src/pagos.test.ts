@@ -37,7 +37,7 @@ const armar = (
   armarCronograma(
     {
       idCronograma: 1,
-      programa: { idPrograma: 1, nombre: 'BIM' },
+      concepto: { tipo: 'PROGRAMA', id: 1, nombre: 'BIM' },
       idEstudiante: 1,
       estudiante: 'Ana',
       cursosDeshabilitados: false,

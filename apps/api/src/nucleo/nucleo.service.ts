@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common'
 import type { Curso, DocenteResumen, Matricula, Rol, Usuario } from '@escuela/shared'
-import { and, count, eq, inArray, type SQL } from 'drizzle-orm'
+import { and, count, eq, inArray, or, type SQL } from 'drizzle-orm'
 import type { UsuarioToken } from '../common/decoradores'
 import { noEncontrado, sinPermiso } from '../common/errores'
 import { iso, isoONulo } from '../common/fechas'
@@ -267,13 +267,19 @@ export class NucleoService {
     return asign
   }
 
-  /** Pares estudiante-curso cerrados por el administrador por pagos pendientes de la especialidad. */
+  /** Pares estudiante-curso cerrados por el administrador por pagos pendientes del curso o de su programa. */
   async cursosDeshabilitados(idsEstudiantes: number[], db: DbOTx = this.db) {
     if (!idsEstudiantes.length) return []
     return db
       .select({ idEstudiante: cronogramasPago.idEstudiante, idCurso: cursos.idCurso })
       .from(cronogramasPago)
-      .innerJoin(cursos, eq(cursos.idPrograma, cronogramasPago.idPrograma))
+      .innerJoin(
+        cursos,
+        or(
+          eq(cursos.idPrograma, cronogramasPago.idPrograma),
+          eq(cursos.idCurso, cronogramasPago.idCurso),
+        ),
+      )
       .where(
         and(
           inArray(cronogramasPago.idEstudiante, [...new Set(idsEstudiantes)]),
@@ -286,9 +292,7 @@ export class NucleoService {
   async exigirCursoHabilitado(idEstudiante: number, idCurso: number, db: DbOTx = this.db) {
     const cerrados = await this.cursosDeshabilitados([idEstudiante], db)
     if (cerrados.some((c) => c.idCurso === idCurso)) {
-      throw sinPermiso(
-        'Este curso está deshabilitado por pagos pendientes de la especialidad. Revisa "Mis pagos".',
-      )
+      throw sinPermiso('Este curso está deshabilitado por pagos pendientes. Revisa "Mis pagos".')
     }
   }
 

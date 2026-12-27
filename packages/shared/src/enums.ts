@@ -61,6 +61,9 @@ export type EstadoIntento = (typeof ESTADOS_INTENTO)[number]
 export const ESTADOS_CERTIFICADO = ['EMITIDO', 'ANULADO'] as const
 export type EstadoCertificado = (typeof ESTADOS_CERTIFICADO)[number]
 
+/** Lo que se cobra: un programa completo o un curso suelto. */
+export const CONCEPTOS_PAGO = ['PROGRAMA', 'CURSO'] as const
+
 export const MEDIOS_PAGO = [
   'YAPE',
   'PLIN',
@@ -163,6 +166,8 @@ export const ETIQUETAS: Record<string, string> = {
   MEET: 'Google Meet',
   TEAMS: 'Microsoft Teams',
   JITSI: 'Jitsi Meet',
+  PROGRAMA: 'Programa',
+  CURSO: 'Curso',
   YAPE: 'Yape',
   PLIN: 'Plin',
   TRANSFERENCIA: 'Transferencia',

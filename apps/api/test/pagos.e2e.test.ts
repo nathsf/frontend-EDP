@@ -1,6 +1,12 @@
-/** Cronograma de pagos de especialidades contra MySQL real (necesita DATABASE_URL_PRUEBAS). */
+/** Cronograma de pagos de programas y cursos contra MySQL real (necesita DATABASE_URL_PRUEBAS). */
 import type { INestApplication } from '@nestjs/common'
-import { type Cronograma, hoyEnLima, sumarMeses } from '@escuela/shared'
+import {
+  type ConceptoPago,
+  type Cronograma,
+  hoyEnLima,
+  mismoConcepto,
+  sumarMeses,
+} from '@escuela/shared'
 import request from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { crearAplicacion } from '../src/aplicacion'
@@ -11,19 +17,23 @@ import { sembrar } from '../src/database/semilla'
 const URL_PRUEBAS = process.env.DATABASE_URL_PRUEBAS
 const HOY = hoyEnLima()
 
-describe.skipIf(!URL_PRUEBAS)('pagos de especialidades (MySQL)', () => {
+describe.skipIf(!URL_PRUEBAS)('pagos de programas y cursos (MySQL)', () => {
   let app: INestApplication
   const tokens: Record<string, string> = {}
   const api = (metodo: 'get' | 'post' | 'put' | 'patch' | 'delete', ruta: string, quien: string) =>
     request(app.getHttpServer())
       [metodo](`/api/v1${ruta}`)
       .set('Authorization', `Bearer ${tokens[quien]}`)
-  const cronogramaDe = async (idEstudiante: number, idPrograma: number): Promise<Cronograma> => {
+  const cronogramaDe = async (
+    idEstudiante: number,
+    id: number,
+    tipo: ConceptoPago['tipo'] = 'PROGRAMA',
+  ): Promise<Cronograma> => {
     const r = await api('get', '/cronogramas', 'admin')
     return (r.body as Cronograma[]).find(
       (c) =>
         c.idEstudiante === idEstudiante &&
-        c.programa.idPrograma === idPrograma &&
+        mismoConcepto(c.concepto, { tipo, id }) &&
         c.estado === 'VIGENTE',
     )!
   }
@@ -64,6 +74,7 @@ describe.skipIf(!URL_PRUEBAS)('pagos de especialidades (MySQL)', () => {
     expect((await cronogramaDe(4, 1)).situacion).toBe('ATRASADO')
     expect((await cronogramaDe(3, 2)).situacion).toBe('COMPLETO')
     expect((await cronogramaDe(2, 2)).cuotas[1]!.estado).toBe('EN_REVISION')
+    expect((await cronogramaDe(2, 3, 'CURSO')).concepto.nombre).toMatch(/AutoCAD/)
   })
 
   it('solo el admin ve todos; cada estudiante ve los suyos', async () => {
@@ -158,7 +169,7 @@ describe.skipIf(!URL_PRUEBAS)('pagos de especialidades (MySQL)', () => {
     expect(otra.body.codigo).toBe('DUPLICADO')
   })
 
-  it('el pago del admin entra verificado y completa la especialidad', async () => {
+  it('el pago del admin entra verificado y completa el programa', async () => {
     const c = await cronogramaDe(1, 3)
     let ultimo
     for (const q of c.cuotas.slice(1)) {
@@ -242,5 +253,55 @@ describe.skipIf(!URL_PRUEBAS)('pagos de especialidades (MySQL)', () => {
       primerVencimiento: HOY,
     })
     expect(otro.body[0].ok).toBe(true)
+  })
+
+  it('un curso suelto tiene su propio plan y cronograma', async () => {
+    const generar = (idCurso: number, idsEstudiantes: number[]) =>
+      api('post', `/cursos/${idCurso}/cronogramas`, 'admin').send({
+        idsEstudiantes,
+        primerVencimiento: HOY,
+      })
+    const plan = { montoMatricula: 20, precio: 300, numeroCuotas: 2 }
+    expect((await generar(2, [2])).body.mensaje).toMatch(/plan de pagos del curso/)
+    expect((await api('put', '/cursos/2/plan-pago', 'ana').send(plan)).status).toBe(403)
+    expect((await api('put', '/cursos/999/plan-pago', 'admin').send(plan)).status).toBe(404)
+    // Guardar dos veces corrige el plan en vez de duplicarlo, y no toca el del programa 2.
+    await api('put', '/cursos/2/plan-pago', 'admin').send({ ...plan, precio: 1 })
+    expect((await api('put', '/cursos/2/plan-pago', 'admin').send(plan)).status).toBe(200)
+    const planes = (await api('get', '/admin/planes-pago', 'admin')).body
+    expect(planes.filter((p: ConceptoPago) => p.id === 2)).toEqual([
+      { tipo: 'PROGRAMA', id: 2, montoMatricula: 80, precio: 600, numeroCuotas: 3 },
+      { tipo: 'CURSO', id: 2, ...plan },
+    ])
+
+    // Ana ya paga el programa 1, que incluye el curso 2: no se le cobra dos veces.
+    const r = await generar(2, [2, 1])
+    expect(r.body.map((x: { ok: boolean }) => x.ok)).toEqual([true, false])
+    expect(r.body[1].mensaje).toMatch(/Ya paga el programa/)
+    expect((await generar(2, [2])).body[0].mensaje).toMatch(/Ya tiene un cronograma/)
+    expect(await cronogramaDe(2, 2, 'CURSO')).toMatchObject({ total: 320, situacion: 'AL_DIA' })
+  })
+
+  it('deshabilitar por el cronograma de un curso cierra solo ese curso', async () => {
+    // Jorge lleva el curso 3 (matrícula 7), que paga suelto.
+    const deshabilitadas = async () =>
+      (await api('get', '/mis-matriculas', 'jorge')).body
+        .filter((m: { deshabilitadaPorPago: boolean }) => m.deshabilitadaPorPago)
+        .map((m: { idCurso: number }) => m.idCurso)
+    const cambiar = async (idCurso: number, cursosDeshabilitados: boolean) => {
+      const { idCronograma } = await cronogramaDe(2, idCurso, 'CURSO')
+      await api('patch', `/cronogramas/${idCronograma}/acceso`, 'admin').send({
+        cursosDeshabilitados,
+      })
+    }
+    // Cerrar el curso 2 no afecta al 3, aunque el programa 2 y el curso 2 compartan número.
+    await cambiar(2, true)
+    expect(await deshabilitadas()).toEqual([])
+    expect((await api('get', '/cursos/3/evaluaciones', 'jorge')).status).toBe(200)
+    await cambiar(3, true)
+    expect(await deshabilitadas()).toEqual([3])
+    expect((await api('get', '/cursos/3/evaluaciones', 'jorge')).status).toBe(403)
+    await cambiar(3, false)
+    expect((await api('get', '/cursos/3/evaluaciones', 'jorge')).status).toBe(200)
   })
 })

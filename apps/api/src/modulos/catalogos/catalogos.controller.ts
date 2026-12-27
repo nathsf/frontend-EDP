@@ -132,7 +132,7 @@ export class CatalogosController {
       .from(cronogramasPago)
       .where(eq(cronogramasPago.idPrograma, id))
       .limit(1)
-    if (cobro) throw reglaNegocio('La especialidad tiene cronogramas de pago')
+    if (cobro) throw reglaNegocio('El programa tiene cronogramas de pago')
     await this.db.delete(planesPago).where(eq(planesPago.idPrograma, id))
     await this.db.delete(programas).where(eq(programas.idPrograma, id))
     return { ok: true }

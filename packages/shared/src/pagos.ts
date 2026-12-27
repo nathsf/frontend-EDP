@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  CONCEPTOS_PAGO,
   ESTADOS_CRONOGRAMA,
   ESTADOS_CUOTA,
   ESTADOS_PAGO,
@@ -11,7 +12,7 @@ import {
 } from './enums'
 
 /**
- * Cronograma de pagos de una especialidad (programa). El administrador define el plan
+ * Cronograma de pagos de un programa completo o de un curso suelto. El administrador define el plan
  * (matrícula, precio y número de cuotas) y genera el cronograma de cada estudiante.
  * Los montos quedan congelados al generarlo: cambiar el plan no altera los ya creados.
  *
@@ -25,10 +26,28 @@ const montoSchema = z
   .max(99_999.99, 'Monto demasiado alto')
   .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, 'Máximo 2 decimales')
 
-// ---- Plan de pagos de la especialidad ----
+// ---- Qué se cobra: un programa o un curso ----
 
-export const planPagoSchema = z.object({
-  idPrograma: z.number().int(),
+export const conceptoPagoSchema = z.object({
+  tipo: z.enum(CONCEPTOS_PAGO),
+  /** idPrograma o idCurso, según el tipo. */
+  id: z.number().int(),
+})
+export type ConceptoPago = z.infer<typeof conceptoPagoSchema>
+
+/** En la base cada plan y cronograma guarda uno solo de los dos ids. */
+export const conceptoDe = (fila: {
+  idPrograma?: number | null
+  idCurso?: number | null
+}): ConceptoPago =>
+  fila.idCurso ? { tipo: 'CURSO', id: fila.idCurso } : { tipo: 'PROGRAMA', id: fila.idPrograma! }
+
+export const mismoConcepto = (a: ConceptoPago, b: ConceptoPago) =>
+  a.tipo === b.tipo && a.id === b.id
+
+// ---- Plan de pagos ----
+
+export const planPagoSchema = conceptoPagoSchema.extend({
   montoMatricula: z.number(),
   precio: z.number(),
   numeroCuotas: z.number().int(),
@@ -37,9 +56,9 @@ export type PlanPago = z.infer<typeof planPagoSchema>
 
 export const planPagoFormSchema = z
   .object({
-    /** 0 = la especialidad no cobra matrícula aparte. */
+    /** 0 = no se cobra matrícula aparte. */
     montoMatricula: montoSchema.min(0, 'No puede ser negativo'),
-    /** Precio de la especialidad sin la matrícula; se reparte entre las cuotas. */
+    /** Precio del programa o curso sin la matrícula; se reparte entre las cuotas. */
     precio: montoSchema.positive('Debe ser mayor a 0'),
     numeroCuotas: z.number('Ingresa un número').int('Sin decimales').min(1, 'Mínimo 1').max(36),
   })
@@ -93,7 +112,7 @@ export type Cuota = z.infer<typeof cuotaSchema>
 
 export const cronogramaSchema = z.object({
   idCronograma: z.number().int(),
-  programa: z.object({ idPrograma: z.number().int(), nombre: z.string() }),
+  concepto: conceptoPagoSchema.extend({ nombre: z.string() }),
   idEstudiante: z.number().int(),
   estudiante: z.string(),
   estado: z.enum(ESTADOS_CRONOGRAMA),
@@ -226,7 +245,7 @@ export function armarCronograma(
   base: Pick<
     Cronograma,
     | 'idCronograma'
-    | 'programa'
+    | 'concepto'
     | 'idEstudiante'
     | 'estudiante'
     | 'fechaCreacion'

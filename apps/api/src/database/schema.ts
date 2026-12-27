@@ -497,42 +497,47 @@ export const anuncios = mysqlTable(
   (t) => [index('ix_anuncio_curso_fecha').on(t.idCurso, t.fechaPublicacion)],
 )
 
-// ---------- Pagos de especialidades (programas) ----------
+// ---------- Pagos de programas y cursos ----------
 
-/** Plan de cobro vigente de cada especialidad. Los cronogramas ya generados no cambian con él. */
+/** Plan de cobro vigente de un programa o de un curso. Los cronogramas ya generados no cambian con él. */
 export const planesPago = mysqlTable(
   'planes_pago',
   {
-    idPrograma: idRef('id_programa')
-      .primaryKey()
-      .references(() => programas.idPrograma),
+    idPlan: id('id_plan'),
+    idPrograma: idRef('id_programa').references(() => programas.idPrograma),
+    idCurso: idRef('id_curso').references(() => cursos.idCurso),
     montoMatricula: monto('monto_matricula').notNull(),
     precio: monto('precio').notNull(),
     numeroCuotas: smallint('numero_cuotas', { unsigned: true }).notNull(),
   },
   (t) => [
+    uniqueIndex('uq_plan_programa').on(t.idPrograma),
+    uniqueIndex('uq_plan_curso').on(t.idCurso),
+    check('chk_plan_concepto', sql`(${t.idPrograma} IS NULL) <> (${t.idCurso} IS NULL)`),
     check('chk_plan_montos', sql`${t.montoMatricula} >= 0 AND ${t.precio} > 0`),
     check('chk_plan_cuotas', sql`${t.numeroCuotas} BETWEEN 1 AND 36`),
   ],
 )
 
-/** A lo más uno VIGENTE por estudiante y programa: lo asegura el API bloqueando el plan. */
+/** A lo más uno VIGENTE por estudiante y programa o curso: lo asegura el API bloqueando el plan. */
 export const cronogramasPago = mysqlTable(
   'cronogramas_pago',
   {
     idCronograma: id('id_cronograma'),
-    idPrograma: idRef('id_programa')
-      .notNull()
-      .references(() => programas.idPrograma),
+    idPrograma: idRef('id_programa').references(() => programas.idPrograma),
+    idCurso: idRef('id_curso').references(() => cursos.idCurso),
     idEstudiante: idRef('id_estudiante')
       .notNull()
       .references(() => estudiantes.idEstudiante),
     estado: mysqlEnum('estado', ESTADOS_CRONOGRAMA).notNull().default('VIGENTE'),
-    /** El administrador cerró el acceso a los cursos del programa por pagos pendientes. */
+    /** El administrador cerró el acceso al curso, o a todos los del programa, por pagos pendientes. */
     cursosDeshabilitados: boolean('cursos_deshabilitados').notNull().default(false),
     fechaCreacion: fechaHora('fecha_creacion').notNull().default(ahora()),
   },
-  (t) => [index('ix_cronograma_estudiante').on(t.idEstudiante, t.idPrograma)],
+  (t) => [
+    index('ix_cronograma_estudiante').on(t.idEstudiante, t.idPrograma),
+    check('chk_cronograma_concepto', sql`(${t.idPrograma} IS NULL) <> (${t.idCurso} IS NULL)`),
+  ],
 )
 
 /** PENDIENTE, VENCIDA, EN_REVISION y PAGADA no se guardan: salen de los pagos y la fecha. */

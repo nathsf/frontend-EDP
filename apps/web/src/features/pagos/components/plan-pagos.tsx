@@ -1,10 +1,12 @@
 import {
+  type ConceptoPago,
   type PlanPago,
   type PlanPagoFormInput,
-  type Programa,
+  mismoConcepto,
   planPagoFormSchema,
 } from '@escuela/shared'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
@@ -21,16 +23,20 @@ import { Input } from '@/components/ui/input'
 import { Field } from '@/components/ui/misc'
 import { mensajeDeError } from '@/lib/api-client'
 import { formatoSoles } from '@/lib/dinero'
-import { useGuardarPlan } from '../api'
+import { planesPagoQuery, useGuardarPlan } from '../api'
 
-/** Plan de pagos dentro de la ficha de cada especialidad (admin). */
-export function PlanPrograma({ programa, plan }: { programa: Programa; plan?: PlanPago }) {
+type Concepto = ConceptoPago & { nombre: string }
+
+/** Plan de pagos dentro de la ficha de un programa o de un curso (admin). */
+export function PlanPagos({ concepto }: { concepto: Concepto }) {
+  const { data: planes } = useQuery(planesPagoQuery)
+  const plan = planes?.find((p) => mismoConcepto(p, concepto))
   const [abierto, setAbierto] = useState(false)
   return (
-    <div className="mt-auto pt-4">
-      <div className="flex items-center justify-between gap-3 border-t border-white/10 pt-4 text-sm">
+    <>
+      <div className="flex items-center justify-between gap-3 text-sm">
         <div>
-          <p className="font-medium">Plan de pagos</p>
+          <h3 className="font-medium">Plan de pagos</h3>
           <p className="text-xs text-white/55">
             {plan
               ? `${formatoSoles(plan.precio)} en ${plan.numeroCuotas} ${plan.numeroCuotas === 1 ? 'cuota' : 'cuotas'}${plan.montoMatricula ? ` + matrícula ${formatoSoles(plan.montoMatricula)}` : ''}`
@@ -40,23 +46,24 @@ export function PlanPrograma({ programa, plan }: { programa: Programa; plan?: Pl
         <Button
           size="sm"
           variant="outline"
-          aria-label={`${plan ? 'Editar' : 'Definir'} plan de pagos de ${programa.nombre}`}
+          aria-label={`${plan ? 'Editar' : 'Definir'} plan de pagos de ${concepto.nombre}`}
+          disabled={!planes}
           onClick={() => setAbierto(true)}
         >
           {plan ? 'Editar plan' : 'Definir plan'}
         </Button>
       </div>
-      {abierto && <DialogPlan programa={programa} plan={plan} onClose={() => setAbierto(false)} />}
-    </div>
+      {abierto && <DialogPlan concepto={concepto} plan={plan} onClose={() => setAbierto(false)} />}
+    </>
   )
 }
 
 function DialogPlan({
-  programa,
+  concepto,
   plan,
   onClose,
 }: {
-  programa: Programa
+  concepto: Concepto
   plan?: PlanPago
   onClose: () => void
 }) {
@@ -76,7 +83,7 @@ function DialogPlan({
         <DialogHeader>
           <DialogTitle>Plan de pagos</DialogTitle>
           <DialogDescription>
-            {programa.nombre}. Los cambios valen para los cronogramas nuevos; los ya generados
+            {concepto.nombre}. Los cambios valen para los cronogramas nuevos; los ya generados
             conservan sus montos.
           </DialogDescription>
         </DialogHeader>
@@ -85,7 +92,7 @@ function DialogPlan({
           noValidate
           onSubmit={form.handleSubmit((d) =>
             guardar.mutate(
-              { ...d, idPrograma: programa.idPrograma },
+              { ...d, concepto },
               {
                 onSuccess: () => {
                   toast.success('Plan de pagos guardado')
@@ -97,7 +104,7 @@ function DialogPlan({
           )}
         >
           <Field
-            label="Precio de la especialidad (S/)"
+            label={`Precio del ${concepto.tipo === 'CURSO' ? 'curso' : 'programa'} (S/)`}
             htmlFor="pl-precio"
             hint="Sin la matrícula"
             error={errors.precio?.message}

@@ -12,36 +12,49 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input, NativeSelect } from '@/components/ui/input'
+import { Input } from '@/components/ui/input'
 import { Alert, Field } from '@/components/ui/misc'
-import { programasAdminQuery } from '@/features/cursos/api'
+import { cursosAdminQuery } from '@/features/cursos/api'
 import { SelectorEstudiantes } from '@/features/cursos/components/selector-estudiantes'
 import { mensajeDeError } from '@/lib/api-client'
 import { formatoSoles } from '@/lib/dinero'
 import { formatoDia } from '@/lib/fechas'
 import { cronogramasAdminQuery, planesPagoQuery, useGenerarCronogramas } from '../api'
+import { SelectConcepto, claveConcepto } from './select-concepto'
 
-/** Inscribe estudiantes en el plan de una especialidad, con vista previa de los vencimientos. */
+/** Inscribe estudiantes en el plan de un programa o curso, con vista previa de los vencimientos. */
 export function DialogGenerar({ onClose }: { onClose: () => void }) {
-  const { data: programas } = useQuery(programasAdminQuery)
+  const { data: cursos } = useQuery(cursosAdminQuery)
   const { data: planes } = useQuery(planesPagoQuery)
   const { data: cronogramas } = useQuery(cronogramasAdminQuery)
   const generar = useGenerarCronogramas()
-  const [idPrograma, setIdPrograma] = useState<number | null>(null)
+  const [clave, setClave] = useState('')
   const [estudiantes, setEstudiantes] = useState<number[]>([])
   const [primero, setPrimero] = useState(hoyEnLima)
 
-  const plan = planes?.find((p) => p.idPrograma === idPrograma)
+  const plan = planes?.find((p) => claveConcepto(p) === clave)
+  const curso = cursos?.find((c) => claveConcepto({ tipo: 'CURSO', id: c.idCurso }) === clave)
+  // Quien ya paga el programa no paga aparte uno de sus cursos.
+  const claves = [
+    clave,
+    ...(curso?.programa
+      ? [claveConcepto({ tipo: 'PROGRAMA', id: curso.programa.idPrograma })]
+      : []),
+  ]
   const conCronograma =
     cronogramas
-      ?.filter((c) => c.programa.idPrograma === idPrograma && c.estado === 'VIGENTE')
+      ?.filter((c) => claves.includes(claveConcepto(c.concepto)) && c.estado === 'VIGENTE')
       .map((c) => c.idEstudiante) ?? []
 
   function enviar(e: React.FormEvent) {
     e.preventDefault()
     if (!plan) return
     generar.mutate(
-      { idPrograma: plan.idPrograma, idsEstudiantes: estudiantes, primerVencimiento: primero },
+      {
+        concepto: { tipo: plan.tipo, id: plan.id },
+        idsEstudiantes: estudiantes,
+        primerVencimiento: primero,
+      },
       {
         onSuccess: (r) => {
           const ok = r.filter((x) => x.ok).length
@@ -60,26 +73,20 @@ export function DialogGenerar({ onClose }: { onClose: () => void }) {
         <DialogHeader>
           <DialogTitle>Generar cronograma</DialogTitle>
           <DialogDescription>
-            Crea las cuotas de cada estudiante según el plan de la especialidad.
+            Crea las cuotas de cada estudiante según el plan del programa o del curso.
           </DialogDescription>
         </DialogHeader>
         <form className="grid gap-4 sm:grid-cols-2" onSubmit={enviar}>
-          <Field label="Especialidad" htmlFor="ge-prog">
-            <NativeSelect
-              id="ge-prog"
-              value={idPrograma ?? ''}
-              onChange={(e) => {
-                setIdPrograma(Number(e.target.value) || null)
+          <Field label="Programa o curso" htmlFor="ge-concepto">
+            <SelectConcepto
+              id="ge-concepto"
+              vacio="Elige un programa o curso"
+              value={clave}
+              onChange={(v) => {
+                setClave(v)
                 setEstudiantes([])
               }}
-            >
-              <option value="">Elige una especialidad</option>
-              {programas?.map((p) => (
-                <option key={p.idPrograma} value={p.idPrograma}>
-                  {p.nombre}
-                </option>
-              ))}
-            </NativeSelect>
+            />
           </Field>
           <Field label="Primer vencimiento" htmlFor="ge-fecha" hint="Los siguientes, cada mes">
             <Input
@@ -90,12 +97,22 @@ export function DialogGenerar({ onClose }: { onClose: () => void }) {
               onChange={(e) => setPrimero(e.target.value)}
             />
           </Field>
-          {idPrograma && planes && !plan && (
+          {clave && planes && !plan && (
             <Alert className="sm:col-span-2">
-              Esta especialidad no tiene plan de pagos.{' '}
-              <Link to="/admin/programas" className="font-medium text-primary hover:underline">
-                Definirlo en Programas
-              </Link>
+              {curso ? 'Este curso' : 'Este programa'} no tiene plan de pagos.{' '}
+              {curso ? (
+                <Link
+                  to="/admin/cursos/$idCurso"
+                  params={{ idCurso: curso.idCurso }}
+                  className="font-medium text-primary hover:underline"
+                >
+                  Definirlo en la ficha del curso
+                </Link>
+              ) : (
+                <Link to="/admin/programas" className="font-medium text-primary hover:underline">
+                  Definirlo en Programas
+                </Link>
+              )}
             </Alert>
           )}
           {plan && (

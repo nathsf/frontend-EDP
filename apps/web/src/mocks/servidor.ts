@@ -8,6 +8,7 @@ import {
   type Asistencia,
   type Certificado,
   type CodigoError,
+  type ConceptoPago,
   type Cronograma,
   type Curso,
   type Evaluacion,
@@ -23,10 +24,12 @@ import {
   type Usuario,
   TRANSICIONES_MATRICULA,
   armarCronograma,
+  conceptoDe,
   cursoSegunRol,
   esDniValido,
   esRucValido,
   exigeOperacion,
+  mismoConcepto,
   planificarCuotas,
   puedePasarLista,
   validarPuntajes,
@@ -223,13 +226,13 @@ function exigirDocenteDelCurso(idUsuario: number, idCurso: number, soloResponsab
   }
   return doc
 }
-/** El administrador cerró los cursos de la especialidad por pagos pendientes. */
+/** El administrador cerró el curso, o todo su programa, por pagos pendientes. */
 function cursoDeshabilitado(idEstudiante: number, idCurso: number) {
   const { idPrograma } = cursoPorId(idCurso)
   return db.cronogramas.some(
     (c) =>
       c.idEstudiante === idEstudiante &&
-      c.idPrograma === idPrograma &&
+      (c.idCurso ? c.idCurso === idCurso : c.idPrograma === idPrograma) &&
       c.estado === 'VIGENTE' &&
       c.cursosDeshabilitados,
   )
@@ -239,7 +242,7 @@ function exigirCursoHabilitado(idEstudiante: number, idCurso: number) {
     throw new ErrorMock(
       403,
       'SIN_PERMISO',
-      'Este curso está deshabilitado por pagos pendientes de la especialidad. Revisa "Mis pagos".',
+      'Este curso está deshabilitado por pagos pendientes. Revisa "Mis pagos".',
     )
 }
 function matriculaActivaDe(idUsuario: number, idCurso: number) {
@@ -574,7 +577,7 @@ ruta('DELETE', '/programas/:id', ['ADMIN'], ({ params }) => {
     throw new ErrorMock(409, 'REGLA_NEGOCIO', 'Primero mueve los cursos de este programa a otro')
   }
   if (db.cronogramas.some((c) => c.idPrograma === id)) {
-    throw new ErrorMock(409, 'REGLA_NEGOCIO', 'La especialidad tiene cronogramas de pago')
+    throw new ErrorMock(409, 'REGLA_NEGOCIO', 'El programa tiene cronogramas de pago')
   }
   db.planesPago = db.planesPago.filter((p) => p.idPrograma !== id)
   db.programas = db.programas.filter((p) => p.idPrograma !== id)
@@ -1738,15 +1741,29 @@ ruta('POST', '/cursos/:id/anuncios', ['DOCENTE', 'ADMIN'], (ctx) => {
   return aAnuncio(a)
 })
 
-// ---- pagos de especialidades ----
+// ---- pagos de programas y cursos ----
+const nombreConcepto = ({ tipo, id }: ConceptoPago) =>
+  (tipo === 'CURSO'
+    ? db.cursos.find((c) => c.idCurso === id)
+    : db.programas.find((p) => p.idPrograma === id)
+  )?.nombre
+const columnasConcepto = ({ tipo, id }: ConceptoPago) => ({
+  idPrograma: tipo === 'PROGRAMA' ? id : null,
+  idCurso: tipo === 'CURSO' ? id : null,
+})
+const pagaVigente = (idEstudiante: number, concepto: ConceptoPago) =>
+  db.cronogramas.some(
+    (c) =>
+      c.idEstudiante === idEstudiante &&
+      c.estado === 'VIGENTE' &&
+      mismoConcepto(conceptoDe(c), concepto),
+  )
 function aCronograma(c: Db['cronogramas'][number]): Cronograma {
+  const concepto = conceptoDe(c)
   return armarCronograma(
     {
       idCronograma: c.idCronograma,
-      programa: {
-        idPrograma: c.idPrograma,
-        nombre: db.programas.find((p) => p.idPrograma === c.idPrograma)?.nombre ?? '—',
-      },
+      concepto: { ...concepto, nombre: nombreConcepto(concepto) ?? '—' },
       idEstudiante: c.idEstudiante,
       estudiante: nombreEstudiante(c.idEstudiante),
       estado: c.estado,
@@ -1777,55 +1794,74 @@ function cuotaVigente(idCuota: number) {
   const activo = db.pagos.find((p) => p.idCuota === idCuota && p.estado !== 'RECHAZADO')
   return { cuota, cronograma, activo }
 }
-ruta('GET', '/admin/planes-pago', ['ADMIN'], () => db.planesPago)
-ruta('PUT', '/programas/:id/plan-pago', ['ADMIN'], ({ params, body }) => {
-  const idPrograma = num(params.id)
-  if (!db.programas.some((p) => p.idPrograma === idPrograma))
-    throw new ErrorMock(404, 'NO_ENCONTRADO', 'Especialidad no encontrada')
-  const plan = {
-    idPrograma,
-    montoMatricula: body.montoMatricula,
-    precio: body.precio,
-    numeroCuotas: body.numeroCuotas,
-  }
-  db.planesPago = [...db.planesPago.filter((p) => p.idPrograma !== idPrograma), plan]
-  return plan
-})
-ruta('POST', '/programas/:id/cronogramas', ['ADMIN'], ({ params, body }) => {
-  const idPrograma = num(params.id)
-  const plan = db.planesPago.find((p) => p.idPrograma === idPrograma)
-  if (!plan)
-    throw new ErrorMock(409, 'REGLA_NEGOCIO', 'Primero define el plan de pagos de la especialidad')
-  return [...new Set(body.idsEstudiantes as number[])].map((idEstudiante) => {
-    const estudiante = nombreEstudiante(idEstudiante)
-    if (!db.estudiantes.some((e) => e.idEstudiante === idEstudiante))
-      return { idEstudiante, estudiante, ok: false, mensaje: 'Estudiante no encontrado' }
-    if (
-      db.cronogramas.some(
-        (c) =>
-          c.idPrograma === idPrograma && c.idEstudiante === idEstudiante && c.estado === 'VIGENTE',
+ruta('GET', '/admin/planes-pago', ['ADMIN'], () =>
+  db.planesPago.map(({ idPrograma, idCurso, ...plan }) => ({
+    ...conceptoDe({ idPrograma, idCurso }),
+    ...plan,
+  })),
+)
+for (const [base, tipo] of [
+  ['programas', 'PROGRAMA'],
+  ['cursos', 'CURSO'],
+] as const) {
+  const esCurso = tipo === 'CURSO'
+  ruta('PUT', `/${base}/:id/plan-pago`, ['ADMIN'], ({ params, body }) => {
+    const concepto = { tipo, id: num(params.id) }
+    if (!nombreConcepto(concepto))
+      throw new ErrorMock(
+        404,
+        'NO_ENCONTRADO',
+        esCurso ? 'Curso no encontrado' : 'Programa no encontrado',
       )
-    )
-      return {
-        idEstudiante,
-        estudiante,
-        ok: false,
-        mensaje: 'Ya tiene un cronograma vigente en esta especialidad',
-      }
-    const idCronograma = nuevoId()
-    db.cronogramas.push({
-      idCronograma,
-      idPrograma,
-      idEstudiante,
-      estado: 'VIGENTE',
-      cursosDeshabilitados: false,
-      fechaCreacion: ahoraIso(),
-    })
-    for (const c of planificarCuotas(plan, body.primerVencimiento))
-      db.cuotas.push({ idCuota: nuevoId(), idCronograma, ...c })
-    return { idEstudiante, estudiante, ok: true, mensaje: 'Cronograma generado' }
+    const plan = {
+      montoMatricula: body.montoMatricula,
+      precio: body.precio,
+      numeroCuotas: body.numeroCuotas,
+    }
+    db.planesPago = [
+      ...db.planesPago.filter((p) => !mismoConcepto(conceptoDe(p), concepto)),
+      { ...columnasConcepto(concepto), ...plan },
+    ]
+    return { ...concepto, ...plan }
   })
-})
+  ruta('POST', `/${base}/:id/cronogramas`, ['ADMIN'], ({ params, body }) => {
+    const concepto = { tipo, id: num(params.id) }
+    const plan = db.planesPago.find((p) => mismoConcepto(conceptoDe(p), concepto))
+    if (!plan)
+      throw new ErrorMock(
+        409,
+        'REGLA_NEGOCIO',
+        `Primero define el plan de pagos del ${esCurso ? 'curso' : 'programa'}`,
+      )
+    const curso = esCurso ? cursoPorId(concepto.id) : null
+    if (curso?.estado === 'CANCELADO')
+      throw new ErrorMock(409, 'REGLA_NEGOCIO', 'El curso está cancelado')
+    return [...new Set(body.idsEstudiantes as number[])].map((idEstudiante) => {
+      const estudiante = nombreEstudiante(idEstudiante)
+      const falla = !db.estudiantes.some((e) => e.idEstudiante === idEstudiante)
+        ? 'Estudiante no encontrado'
+        : pagaVigente(idEstudiante, concepto)
+          ? `Ya tiene un cronograma vigente en este ${esCurso ? 'curso' : 'programa'}`
+          : curso?.idPrograma &&
+              pagaVigente(idEstudiante, { tipo: 'PROGRAMA', id: curso.idPrograma })
+            ? 'Ya paga el programa que incluye este curso'
+            : null
+      if (falla) return { idEstudiante, estudiante, ok: false, mensaje: falla }
+      const idCronograma = nuevoId()
+      db.cronogramas.push({
+        idCronograma,
+        ...columnasConcepto(concepto),
+        idEstudiante,
+        estado: 'VIGENTE',
+        cursosDeshabilitados: false,
+        fechaCreacion: ahoraIso(),
+      })
+      for (const c of planificarCuotas(plan, body.primerVencimiento))
+        db.cuotas.push({ idCuota: nuevoId(), idCronograma, ...c })
+      return { idEstudiante, estudiante, ok: true, mensaje: 'Cronograma generado' }
+    })
+  })
+}
 ruta('GET', '/cronogramas', ['ADMIN'], () =>
   [...db.cronogramas].sort((a, b) => b.idCronograma - a.idCronograma).map(aCronograma),
 )

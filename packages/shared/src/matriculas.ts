@@ -24,7 +24,7 @@ export const matriculaSchema = z.object({
   resultado: z.enum(RESULTADOS_MATRICULA),
   fechaFinalizacion: z.string().nullable(),
   porcentajeAvance: z.number(),
-  /** El administrador deshabilitó los cursos de la especialidad por pagos pendientes. */
+  /** El administrador deshabilitó el curso por pagos pendientes. */
   deshabilitadaPorPago: z.boolean(),
 })
 export type Matricula = z.infer<typeof matriculaSchema>
