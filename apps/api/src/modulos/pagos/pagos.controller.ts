@@ -1,10 +1,12 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put } from '@nestjs/common'
 import {
+  accesoCursosSchema,
   generarCronogramasSchema,
   planPagoFormSchema,
   registrarPagoSchema,
   reprogramarCuotaSchema,
   revisarPagoSchema,
+  type AccesoCursosInput,
   type GenerarCronogramasInput,
   type PlanPagoFormInput,
   type RegistrarPagoInput,
@@ -62,6 +64,13 @@ export class PagosController {
   @HttpCode(200)
   anular(@Param('id', IdPipe) id: number) {
     return this.pagos.anular(id)
+  }
+
+  /** Deshabilita o habilita a mano los cursos de la especialidad para ese estudiante. */
+  @Roles('ADMIN')
+  @Patch('cronogramas/:id/acceso')
+  acceso(@Param('id', IdPipe) id: number, @Body(cuerpo(accesoCursosSchema)) d: AccesoCursosInput) {
+    return this.pagos.cambiarAcceso(id, d.cursosDeshabilitados)
   }
 
   @Roles('ADMIN')

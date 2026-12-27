@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
+import { LockIcon } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Bienvenida } from '@/components/bienvenida'
 import { EmptyState, Progress, Skeleton } from '@/components/ui/misc'
@@ -48,10 +50,19 @@ function MisCursos() {
               {activas.map((m) => (
                 <Link
                   key={m.idMatricula}
-                  to="/estudiante/cursos/$idCurso"
-                  params={{ idCurso: m.idCurso }}
+                  {...(m.deshabilitadaPorPago
+                    ? { to: '/estudiante/pagos' as const }
+                    : {
+                        to: '/estudiante/cursos/$idCurso' as const,
+                        params: { idCurso: m.idCurso },
+                      })}
                   className="rounded-xl border border-white/14 bg-card p-5 transition-colors hover:border-white/50"
                 >
+                  {m.deshabilitadaPorPago && (
+                    <Badge variant="destructive" className="float-right">
+                      <LockIcon className="size-3" /> Deshabilitado
+                    </Badge>
+                  )}
                   <span className="rounded-full bg-white px-2.5 py-0.5 font-display text-[11px] font-bold text-black">
                     {m.curso.codigo}
                   </span>

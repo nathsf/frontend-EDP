@@ -151,6 +151,7 @@ function aMatricula(m: Db['matriculas'][number]): Matricula {
     estudiante: nombreEstudiante(m.idEstudiante),
     curso: { codigo: c.codigo, nombre: c.nombre },
     porcentajeAvance: porcentajeAvance(m.idMatricula, m.idCurso),
+    deshabilitadaPorPago: cursoDeshabilitado(m.idEstudiante, m.idCurso),
   }
 }
 function aModulos(idCurso: number): Modulo[] {
@@ -222,11 +223,31 @@ function exigirDocenteDelCurso(idUsuario: number, idCurso: number, soloResponsab
   }
   return doc
 }
+/** El administrador cerró los cursos de la especialidad por pagos pendientes. */
+function cursoDeshabilitado(idEstudiante: number, idCurso: number) {
+  const { idPrograma } = cursoPorId(idCurso)
+  return db.cronogramas.some(
+    (c) =>
+      c.idEstudiante === idEstudiante &&
+      c.idPrograma === idPrograma &&
+      c.estado === 'VIGENTE' &&
+      c.cursosDeshabilitados,
+  )
+}
+function exigirCursoHabilitado(idEstudiante: number, idCurso: number) {
+  if (cursoDeshabilitado(idEstudiante, idCurso))
+    throw new ErrorMock(
+      403,
+      'SIN_PERMISO',
+      'Este curso está deshabilitado por pagos pendientes de la especialidad. Revisa "Mis pagos".',
+    )
+}
 function matriculaActivaDe(idUsuario: number, idCurso: number) {
   const est = estudianteDe(idUsuario)
   const m =
     est && db.matriculas.find((x) => x.idEstudiante === est.idEstudiante && x.idCurso === idCurso)
   if (!m) throw new ErrorMock(403, 'SIN_PERMISO', 'No estás matriculado en este curso')
+  exigirCursoHabilitado(m.idEstudiante, idCurso)
   return m
 }
 /** Acceso de lectura a un curso: admin, docente asignado o estudiante matriculado. */
@@ -843,6 +864,7 @@ ruta('POST', '/matriculas', ['ESTUDIANTE'], (ctx) => {
     throw new ErrorMock(409, 'REGLA_NEGOCIO', 'El curso no está abierto a matrícula')
   }
   const est = estudianteDe(yo(ctx).idUsuario)!
+  exigirCursoHabilitado(est.idEstudiante, idCurso)
   const previa = db.matriculas.find(
     (m) => m.idEstudiante === est.idEstudiante && m.idCurso === idCurso,
   )
@@ -1070,6 +1092,7 @@ ruta('GET', '/matriculas/:id/progreso', ['ESTUDIANTE'], (ctx) => {
   const m = db.matriculas.find((x) => x.idMatricula === num(ctx.params.id))
   if (!m || m.idEstudiante !== estudianteDe(yo(ctx).idUsuario)?.idEstudiante)
     throw new ErrorMock(404, 'NO_ENCONTRADO', 'Matrícula no encontrada')
+  exigirCursoHabilitado(m.idEstudiante, m.idCurso)
   return db.progreso
     .filter((p) => p.idMatricula === m.idMatricula && p.completada)
     .map((p) => p.idLeccion)
@@ -1078,6 +1101,7 @@ ruta('PUT', '/matriculas/:id/progreso/:idLeccion', ['ESTUDIANTE'], (ctx) => {
   const m = db.matriculas.find((x) => x.idMatricula === num(ctx.params.id))
   if (!m || m.idEstudiante !== estudianteDe(yo(ctx).idUsuario)?.idEstudiante)
     throw new ErrorMock(404, 'NO_ENCONTRADO', 'Matrícula no encontrada')
+  exigirCursoHabilitado(m.idEstudiante, m.idCurso)
   if (m.estado !== 'ACTIVA') throw new ErrorMock(403, 'SIN_PERMISO', 'Tu matrícula no está activa')
   const idLeccion = num(ctx.params.idLeccion)
   const l = db.lecciones.find((x) => x.idLeccion === idLeccion)
@@ -1111,7 +1135,12 @@ ruta('GET', '/mis-sesiones', 'auth', (ctx) => {
   const est = estudianteDe(usr.idUsuario)
   if (est)
     cursos = db.matriculas
-      .filter((m) => m.idEstudiante === est.idEstudiante && m.estado === 'ACTIVA')
+      .filter(
+        (m) =>
+          m.idEstudiante === est.idEstudiante &&
+          m.estado === 'ACTIVA' &&
+          !cursoDeshabilitado(m.idEstudiante, m.idCurso),
+      )
       .map((m) => m.idCurso)
   const doc = docenteDe(usr.idUsuario)
   if (doc)
@@ -1534,7 +1563,12 @@ ruta('GET', '/mi-agenda', ['ESTUDIANTE', 'DOCENTE'], (ctx): EventoAgenda[] => {
   const doc = usr.roles.includes('DOCENTE') ? docenteDe(usr.idUsuario) : undefined
   const est = !doc ? estudianteDe(usr.idUsuario) : undefined
   const matriculas = est
-    ? db.matriculas.filter((m) => m.idEstudiante === est.idEstudiante && m.estado === 'ACTIVA')
+    ? db.matriculas.filter(
+        (m) =>
+          m.idEstudiante === est.idEstudiante &&
+          m.estado === 'ACTIVA' &&
+          !cursoDeshabilitado(m.idEstudiante, m.idCurso),
+      )
     : []
   const cursos = doc
     ? db.cursos
@@ -1716,6 +1750,7 @@ function aCronograma(c: Db['cronogramas'][number]): Cronograma {
       idEstudiante: c.idEstudiante,
       estudiante: nombreEstudiante(c.idEstudiante),
       estado: c.estado,
+      cursosDeshabilitados: c.cursosDeshabilitados ?? false,
       fechaCreacion: c.fechaCreacion,
     },
     db.cuotas
@@ -1783,6 +1818,7 @@ ruta('POST', '/programas/:id/cronogramas', ['ADMIN'], ({ params, body }) => {
       idPrograma,
       idEstudiante,
       estado: 'VIGENTE',
+      cursosDeshabilitados: false,
       fechaCreacion: ahoraIso(),
     })
     for (const c of planificarCuotas(plan, body.primerVencimiento))
@@ -1812,6 +1848,14 @@ ruta('POST', '/cronogramas/:id/anular', ['ADMIN'], ({ params }) => {
       'Primero revisa los pagos por verificar del cronograma',
     )
   c.estado = 'ANULADO'
+  return aCronograma(c)
+})
+ruta('PATCH', '/cronogramas/:id/acceso', ['ADMIN'], ({ params, body }) => {
+  const c = db.cronogramas.find((x) => x.idCronograma === num(params.id))
+  if (!c) throw new ErrorMock(404, 'NO_ENCONTRADO', 'Cronograma no encontrado')
+  if (c.estado === 'ANULADO')
+    throw new ErrorMock(409, 'REGLA_NEGOCIO', 'El cronograma está anulado')
+  c.cursosDeshabilitados = body.cursosDeshabilitados
   return aCronograma(c)
 })
 ruta('PATCH', '/cuotas/:id', ['ADMIN'], ({ params, body }) => {

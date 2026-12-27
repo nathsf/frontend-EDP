@@ -29,6 +29,13 @@
       "when": 1798333751346,
       "tag": "0003_cronograma_pagos",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1798336081890,
+      "tag": "0004_acceso_cursos_pago",
+      "breakpoints": true
     }
   ]
 }

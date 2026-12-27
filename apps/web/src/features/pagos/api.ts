@@ -36,6 +36,7 @@ function useAccion<V, R>(mutationFn: (v: V) => Promise<R>) {
     mutationFn,
     // También al fallar: suele ser porque alguien más ya cambió la cuota.
     onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['matriculas'] })
       qc.invalidateQueries({ queryKey: ['pagos', 'cronogramas'] })
       qc.invalidateQueries({ queryKey: ['pagos', 'planes'] })
     },
@@ -64,3 +65,7 @@ export const useReprogramarCuota = () =>
   )
 export const useAnularCronograma = () =>
   useAccion((idCronograma: number) => http.post<Cronograma>(`/cronogramas/${idCronograma}/anular`))
+export const useCambiarAcceso = () =>
+  useAccion(({ idCronograma, ...d }: { idCronograma: number; cursosDeshabilitados: boolean }) =>
+    http.patch<Cronograma>(`/cronogramas/${idCronograma}/acceso`, d),
+  )

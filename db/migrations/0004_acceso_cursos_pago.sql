@@ -1,0 +1,1 @@
+ALTER TABLE `cronogramas_pago` ADD `cursos_deshabilitados` boolean DEFAULT false NOT NULL;

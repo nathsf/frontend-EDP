@@ -79,11 +79,8 @@ export class SesionesService {
     const ids: number[] = []
     const est = await this.nucleo.estudianteDe(usr.idUsuario)
     if (est) {
-      const mats = await this.db
-        .select({ id: matriculas.idCurso })
-        .from(matriculas)
-        .where(and(eq(matriculas.idEstudiante, est.idEstudiante), eq(matriculas.estado, 'ACTIVA')))
-      ids.push(...mats.map((m) => m.id))
+      const mats = await this.nucleo.matriculasConAcceso(est.idEstudiante)
+      ids.push(...mats.map((m) => m.idCurso))
     }
     const doc = await this.nucleo.docenteDe(usr.idUsuario)
     if (doc) ids.push(...(await this.nucleo.cursosDelDocente(doc.idDocente)))

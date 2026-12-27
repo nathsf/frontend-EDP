@@ -5,14 +5,7 @@ import { Roles, UsuarioActual, type UsuarioToken } from '../../common/decoradore
 import { validacion } from '../../common/errores'
 import { iso, isoONulo } from '../../common/fechas'
 import { DB, type Db } from '../../database/conexion'
-import {
-  cursos,
-  evaluaciones,
-  intentos,
-  matriculas,
-  respuestas,
-  sesiones,
-} from '../../database/schema'
+import { cursos, evaluaciones, intentos, respuestas, sesiones } from '../../database/schema'
 import { NucleoService } from '../../nucleo/nucleo.service'
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/
@@ -44,14 +37,7 @@ export class AgendaController {
       ? await this.nucleo.docenteDe(usr.idUsuario)
       : undefined
     const est = doc ? undefined : await this.nucleo.estudianteDe(usr.idUsuario)
-    const mats = est
-      ? await this.db
-          .select()
-          .from(matriculas)
-          .where(
-            and(eq(matriculas.idEstudiante, est.idEstudiante), eq(matriculas.estado, 'ACTIVA')),
-          )
-      : []
+    const mats = est ? await this.nucleo.matriculasConAcceso(est.idEstudiante) : []
     const ids = doc ? await this.nucleo.cursosDelDocente(doc.idDocente) : mats.map((m) => m.idCurso)
     if (!ids.length) return []
 

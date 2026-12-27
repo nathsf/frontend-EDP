@@ -40,6 +40,7 @@ const armar = (
       programa: { idPrograma: 1, nombre: 'BIM' },
       idEstudiante: 1,
       estudiante: 'Ana',
+      cursosDeshabilitados: false,
       fechaCreacion: '2027-01-01T00:00:00.000Z',
       estado,
     },
@@ -70,7 +71,7 @@ describe('armarCronograma', () => {
   it('está al día si vence hoy y atrasado desde el día siguiente', () => {
     expect(armar([cuota(1, HOY)])).toMatchObject({ situacion: 'AL_DIA', atrasado: 0, saldo: 100 })
     const r = armar([cuota(1, '2027-03-09')])
-    expect(r).toMatchObject({ situacion: 'ATRASADO', atrasado: 100 })
+    expect(r).toMatchObject({ situacion: 'ATRASADO', atrasado: 100, diasAtraso: 1 })
     expect(r.cuotas[0]).toMatchObject({ estado: 'VENCIDA', diasAtraso: 1 })
   })
   it('un pago en revisión no atrasa ni completa', () => {
