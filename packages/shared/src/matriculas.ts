@@ -117,14 +117,15 @@ export function puedePasarLista(
   return s.estado !== 'PROGRAMADA' || new Date(s.fechaInicio) <= ahora
 }
 
-export interface ResumenAsistencia {
-  presentes: number
-  tardanzas: number
-  ausentes: number
-  justificados: number
-  /** Entero de 0 a 100, o null si no hay clases que cuenten. */
-  porcentaje: number | null
-}
+export const resumenAsistenciaSchema = z.object({
+  presentes: z.number().int(),
+  tardanzas: z.number().int(),
+  ausentes: z.number().int(),
+  justificados: z.number().int(),
+  /** Entero de 0 a 100, o null si no hay marcas que cuenten. */
+  porcentaje: z.number().int().nullable(),
+})
+export type ResumenAsistencia = z.infer<typeof resumenAsistenciaSchema>
 
 /** La tardanza cuenta como asistencia; la falta justificada no suma ni resta. */
 export function resumirAsistencia(estados: readonly EstadoAsistencia[]): ResumenAsistencia {
@@ -165,6 +166,30 @@ export const registroAsistenciaSchema = z.object({
   ),
 })
 export type RegistroAsistencia = z.infer<typeof registroAsistenciaSchema>
+
+/** Clase ya empezada, con su resumen, para la consulta del administrador. */
+export const asistenciaSesionSchema = z.object({
+  idSesion: z.number().int(),
+  titulo: z.string(),
+  fechaInicio: z.string(),
+  fechaFin: z.string(),
+  estado: z.enum(ESTADOS_SESION),
+  idCurso: z.number().int(),
+  codigoCurso: z.string(),
+  curso: z.string(),
+  idDocente: z.number().int(),
+  docente: z.string(),
+  resumen: resumenAsistenciaSchema,
+  /** Estudiantes activos que faltan marcar (0 si la clase ya finalizó). */
+  sinMarcar: z.number().int(),
+})
+export type AsistenciaSesion = z.infer<typeof asistenciaSesionSchema>
+
+export const filtroAsistenciasSchema = z.object({
+  idCurso: z.coerce.number().int().positive().optional(),
+  idDocente: z.coerce.number().int().positive().optional(),
+})
+export type FiltroAsistencias = z.infer<typeof filtroAsistenciasSchema>
 
 // ---- Certificados ----
 

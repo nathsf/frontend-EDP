@@ -1,8 +1,10 @@
 import type {
   Asistencia,
+  AsistenciaSesion,
   EstadoAsistencia,
   EventoAgenda,
   EstadoSesion,
+  FiltroAsistencias,
   GrabacionFormInput,
   GuardarAsistenciasInput,
   RegistroAsistencia,
@@ -38,6 +40,15 @@ export const registroAsistenciaQuery = (idCurso: number) =>
     queryKey: ['asistencias', 'curso', idCurso],
     queryFn: () => http.get<RegistroAsistencia>(`/cursos/${idCurso}/asistencias`),
   })
+export const asistenciasAdminQuery = (filtro: FiltroAsistencias) => {
+  const qs = new URLSearchParams()
+  if (filtro.idCurso) qs.set('idCurso', String(filtro.idCurso))
+  if (filtro.idDocente) qs.set('idDocente', String(filtro.idDocente))
+  return queryOptions({
+    queryKey: ['asistencias', 'admin', filtro.idCurso ?? null, filtro.idDocente ?? null],
+    queryFn: () => http.get<AsistenciaSesion[]>(`/admin/asistencias?${qs}`),
+  })
+}
 export const misAsistenciasQuery = (idCurso: number) =>
   queryOptions({
     queryKey: ['asistencias', 'mias', idCurso],

@@ -1,9 +1,11 @@
-import { Body, Controller, Get, Param, Patch, Post, Put } from '@nestjs/common'
+import { Body, Controller, Get, Param, Patch, Post, Put, Query } from '@nestjs/common'
 import {
   ESTADOS_SESION,
+  filtroAsistenciasSchema,
   grabacionFormSchema,
   guardarAsistenciasSchema,
   sesionFormSchema,
+  type FiltroAsistencias,
   type GrabacionFormInput,
   type GuardarAsistenciasInput,
   type SesionFormInput,
@@ -60,7 +62,13 @@ export class SesionesController {
     return this.sesiones.grabacion(usr, id, d)
   }
 
-  @Roles('DOCENTE')
+  @Roles('ADMIN')
+  @Get('admin/asistencias')
+  asistenciasAdmin(@Query(cuerpo(filtroAsistenciasSchema)) filtro: FiltroAsistencias) {
+    return this.sesiones.asistenciasPorSesion(filtro)
+  }
+
+  @Roles('DOCENTE', 'ADMIN')
   @Get('sesiones/:id/asistencias')
   asistencias(@Param('id', IdPipe) id: number, @UsuarioActual() usr: UsuarioToken) {
     return this.sesiones.asistenciasDe(usr, id)

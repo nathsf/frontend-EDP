@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import {
   AwardIcon,
   BookOpenIcon,
+  ClipboardCheckIcon,
   ClipboardListIcon,
   IdCardIcon,
   LayersIcon,
@@ -23,6 +24,7 @@ export const Route = createFileRoute('/admin')({
         { to: '/admin/programas', label: 'Programas', icon: LayersIcon },
         { to: '/admin/cursos', label: 'Cursos', icon: BookOpenIcon },
         { to: '/admin/matriculas', label: 'Matrículas', icon: ClipboardListIcon },
+        { to: '/admin/asistencias', label: 'Asistencias', icon: ClipboardCheckIcon },
         { to: '/admin/pagos', label: 'Pagos', icon: WalletIcon },
         { to: '/admin/certificados', label: 'Certificados', icon: AwardIcon },
         { to: '/admin/tipos-documento', label: 'Tipos de documento', icon: IdCardIcon },

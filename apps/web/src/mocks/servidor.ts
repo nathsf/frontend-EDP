@@ -6,6 +6,7 @@
 import {
   type Anuncio,
   type Asistencia,
+  type AsistenciaSesion,
   type Certificado,
   type CodigoError,
   type Cronograma,
@@ -29,6 +30,7 @@ import {
   exigeOperacion,
   planificarCuotas,
   puedePasarLista,
+  resumirAsistencia,
   validarPuntajes,
 } from '@escuela/shared'
 import { ApiError } from '@/lib/api-error'
@@ -1212,10 +1214,10 @@ ruta('PATCH', '/sesiones/:id/grabacion', ['DOCENTE'], (ctx) => {
   s.grabacionVisible = !!ctx.body.grabacionVisible
   return aSesion(s, false)
 })
-ruta('GET', '/sesiones/:id/asistencias', ['DOCENTE'], (ctx): Asistencia[] => {
+ruta('GET', '/sesiones/:id/asistencias', ['DOCENTE', 'ADMIN'], (ctx): Asistencia[] => {
   const s = db.sesiones.find((x) => x.idSesion === num(ctx.params.id))
   if (!s) throw new ErrorMock(404, 'NO_ENCONTRADO', 'Sesión no encontrada')
-  exigirDocenteDelCurso(yo(ctx).idUsuario, s.idCurso)
+  if (!yo(ctx).roles.includes('ADMIN')) exigirDocenteDelCurso(yo(ctx).idUsuario, s.idCurso)
   return db.matriculas
     .filter(
       (m) =>
@@ -1230,6 +1232,44 @@ ruta('GET', '/sesiones/:id/asistencias', ['DOCENTE'], (ctx): Asistencia[] => {
         db.asistencias.find((a) => a.idSesion === s.idSesion && a.idMatricula === m.idMatricula)
           ?.estado ?? null,
     }))
+})
+ruta('GET', '/admin/asistencias', ['ADMIN'], (ctx): AsistenciaSesion[] => {
+  const idCurso = Number(ctx.query.get('idCurso')) || null
+  const idDocente = Number(ctx.query.get('idDocente')) || null
+  return db.sesiones
+    .filter(
+      (s) =>
+        (!idCurso || s.idCurso === idCurso) &&
+        (!idDocente || s.idDocente === idDocente) &&
+        puedePasarLista(s),
+    )
+    .sort((a, b) => b.fechaInicio.localeCompare(a.fechaInicio))
+    .map((s) => {
+      const c = cursoPorId(s.idCurso)
+      const marcas = db.asistencias.filter((a) => a.idSesion === s.idSesion)
+      return {
+        idSesion: s.idSesion,
+        titulo: s.titulo,
+        fechaInicio: s.fechaInicio,
+        fechaFin: s.fechaFin,
+        estado: s.estado,
+        idCurso: s.idCurso,
+        codigoCurso: c.codigo,
+        curso: c.nombre,
+        idDocente: s.idDocente,
+        docente: nombreDocente(s.idDocente),
+        resumen: resumirAsistencia(marcas.map((a) => a.estado)),
+        sinMarcar:
+          s.estado === 'FINALIZADA'
+            ? 0
+            : db.matriculas.filter(
+                (m) =>
+                  m.idCurso === s.idCurso &&
+                  m.estado === 'ACTIVA' &&
+                  !marcas.some((a) => a.idMatricula === m.idMatricula),
+              ).length,
+      }
+    })
 })
 ruta('PUT', '/sesiones/:id/asistencias', ['DOCENTE'], (ctx) => {
   const s = db.sesiones.find((x) => x.idSesion === num(ctx.params.id))
