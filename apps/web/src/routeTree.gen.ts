@@ -26,6 +26,7 @@ import { Route as AdminProgramasRouteImport } from './routes/admin/programas'
 import { Route as AdminTiposDocumentoRouteImport } from './routes/admin/tipos-documento'
 import { Route as AdminUsuariosRouteImport } from './routes/admin/usuarios'
 import { Route as DocenteIndexRouteImport } from './routes/docente/index'
+import { Route as DocenteAsistenciasRouteImport } from './routes/docente/asistencias'
 import { Route as DocenteCalendarioRouteImport } from './routes/docente/calendario'
 import { Route as DocentePorCalificarRouteImport } from './routes/docente/por-calificar'
 import { Route as EstudianteIndexRouteImport } from './routes/estudiante/index'
@@ -127,6 +128,11 @@ const DocenteIndexRoute = DocenteIndexRouteImport.update({
   path: '/',
   getParentRoute: () => DocenteRouteRoute,
 } as any)
+const DocenteAsistenciasRoute = DocenteAsistenciasRouteImport.update({
+  id: '/asistencias',
+  path: '/asistencias',
+  getParentRoute: () => DocenteRouteRoute,
+} as any)
 const DocenteCalendarioRoute = DocenteCalendarioRouteImport.update({
   id: '/calendario',
   path: '/calendario',
@@ -220,6 +226,7 @@ export interface FileRoutesByFullPath {
   '/admin/programas': typeof AdminProgramasRoute
   '/admin/tipos-documento': typeof AdminTiposDocumentoRoute
   '/admin/usuarios': typeof AdminUsuariosRoute
+  '/docente/asistencias': typeof DocenteAsistenciasRoute
   '/docente/calendario': typeof DocenteCalendarioRoute
   '/docente/por-calificar': typeof DocentePorCalificarRoute
   '/estudiante/certificados': typeof EstudianteCertificadosRoute
@@ -249,6 +256,7 @@ export interface FileRoutesByTo {
   '/admin/programas': typeof AdminProgramasRoute
   '/admin/tipos-documento': typeof AdminTiposDocumentoRoute
   '/admin/usuarios': typeof AdminUsuariosRoute
+  '/docente/asistencias': typeof DocenteAsistenciasRoute
   '/docente/calendario': typeof DocenteCalendarioRoute
   '/docente/por-calificar': typeof DocentePorCalificarRoute
   '/estudiante/certificados': typeof EstudianteCertificadosRoute
@@ -284,6 +292,7 @@ export interface FileRoutesById {
   '/admin/programas': typeof AdminProgramasRoute
   '/admin/tipos-documento': typeof AdminTiposDocumentoRoute
   '/admin/usuarios': typeof AdminUsuariosRoute
+  '/docente/asistencias': typeof DocenteAsistenciasRoute
   '/docente/calendario': typeof DocenteCalendarioRoute
   '/docente/por-calificar': typeof DocentePorCalificarRoute
   '/estudiante/certificados': typeof EstudianteCertificadosRoute
@@ -320,6 +329,7 @@ export interface FileRouteTypes {
     | '/admin/programas'
     | '/admin/tipos-documento'
     | '/admin/usuarios'
+    | '/docente/asistencias'
     | '/docente/calendario'
     | '/docente/por-calificar'
     | '/estudiante/certificados'
@@ -349,6 +359,7 @@ export interface FileRouteTypes {
     | '/admin/programas'
     | '/admin/tipos-documento'
     | '/admin/usuarios'
+    | '/docente/asistencias'
     | '/docente/calendario'
     | '/docente/por-calificar'
     | '/estudiante/certificados'
@@ -383,6 +394,7 @@ export interface FileRouteTypes {
     | '/admin/programas'
     | '/admin/tipos-documento'
     | '/admin/usuarios'
+    | '/docente/asistencias'
     | '/docente/calendario'
     | '/docente/por-calificar'
     | '/estudiante/certificados'
@@ -534,6 +546,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocenteIndexRouteImport
       parentRoute: typeof DocenteRouteRoute
     }
+    '/docente/asistencias': {
+      id: '/docente/asistencias'
+      path: '/asistencias'
+      fullPath: '/docente/asistencias'
+      preLoaderRoute: typeof DocenteAsistenciasRouteImport
+      parentRoute: typeof DocenteRouteRoute
+    }
     '/docente/calendario': {
       id: '/docente/calendario'
       path: '/calendario'
@@ -671,6 +690,7 @@ const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
 )
 
 interface DocenteRouteRouteChildren {
+  DocenteAsistenciasRoute: typeof DocenteAsistenciasRoute
   DocenteCalendarioRoute: typeof DocenteCalendarioRoute
   DocentePorCalificarRoute: typeof DocentePorCalificarRoute
   DocenteIndexRoute: typeof DocenteIndexRoute
@@ -679,6 +699,7 @@ interface DocenteRouteRouteChildren {
 }
 
 const DocenteRouteRouteChildren: DocenteRouteRouteChildren = {
+  DocenteAsistenciasRoute: DocenteAsistenciasRoute,
   DocenteCalendarioRoute: DocenteCalendarioRoute,
   DocentePorCalificarRoute: DocentePorCalificarRoute,
   DocenteIndexRoute: DocenteIndexRoute,

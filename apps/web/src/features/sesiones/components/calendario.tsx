@@ -1,9 +1,10 @@
-import { type EventoAgenda, etiqueta } from '@escuela/shared'
+import { type EventoAgenda, etiqueta, etiquetaEnviada } from '@escuela/shared'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
+  CircleCheckIcon,
   ClipboardCheckIcon,
   ExternalLinkIcon,
   VideoIcon,
@@ -139,10 +140,11 @@ export function Calendario({ rol }: { rol: Rol }) {
             const eventos = porDia.get(d) ?? []
             const clases = eventos.filter((e) => e.tipo === 'CLASE')
             const evaluaciones = eventos.filter((e) => e.tipo === 'EVALUACION')
-            // Las evaluaciones abiertas varios días solo se rotulan el día que abren y el que cierran;
+            // Las evaluaciones abiertas varios días solo se rotulan el día que abren, el que cierran
+            // y el día en que el estudiante las envió;
             // los días intermedios llevan una línea fina y aparecen en el detalle del día.
             const hitos = evaluaciones.filter(
-              (e) => diaLima(e.inicio) === d || diaLima(e.fin) === d,
+              (e) => diaLima(e.inicio) === d || diaLima(e.fin) === d || enviadaEl(e) === d,
             )
             const etiquetas = [...clases, ...hitos]
             const fueraDeMes = !d.startsWith(prefijoMes)
@@ -175,7 +177,12 @@ export function Calendario({ rol }: { rol: Rol }) {
                 {/* En pantallas chicas solo puntos; en grandes, etiquetas cortas (el detalle va a la derecha). */}
                 <span className="mt-auto flex flex-wrap gap-1 sm:hidden">
                   {clases.length > 0 && <span className="size-1.5 rounded-full bg-primary" />}
-                  {hitos.length > 0 && <span className="size-1.5 rounded-full bg-white" />}
+                  {hitos.some((e) => !e.fechaEntrega) && (
+                    <span className="size-1.5 rounded-full bg-white" />
+                  )}
+                  {hitos.some((e) => e.fechaEntrega) && (
+                    <CircleCheckIcon className="size-3 text-success" />
+                  )}
                   {evaluaciones.length > hitos.length && hitos.length === 0 && (
                     <span className="mt-0.5 h-px w-3 bg-white/40" />
                   )}
@@ -201,13 +208,27 @@ export function Calendario({ rol }: { rol: Rol }) {
                   {hitos.slice(0, Math.max(0, 3 - clases.length)).map((e) => (
                     <span
                       key={`e${e.id}`}
-                      className="flex items-center gap-1 truncate rounded border border-white/30 px-1.5 py-0.5 text-[10px] leading-tight text-white/80"
+                      title={e.fechaEntrega ? etiquetaEnviada(e.tipoEvaluacion) : undefined}
+                      className={cn(
+                        'flex items-center gap-1 truncate rounded border px-1.5 py-0.5 text-[10px] leading-tight',
+                        e.fechaEntrega
+                          ? 'border-success/50 text-success'
+                          : 'border-white/30 text-white/80',
+                      )}
                     >
-                      <ClipboardCheckIcon className="size-3 shrink-0" strokeWidth={1.5} />
-                      <span className="truncate">
-                        {diaLima(e.fin) === d ? 'Cierra' : 'Abre'}
-                        <span className="hidden 2xl:inline"> {etiqueta(e.tipoEvaluacion)}</span>
-                      </span>
+                      {e.fechaEntrega ? (
+                        <CircleCheckIcon className="size-3 shrink-0" />
+                      ) : (
+                        <ClipboardCheckIcon className="size-3 shrink-0" strokeWidth={1.5} />
+                      )}
+                      {enviadaEl(e) === d ? (
+                        <span className="truncate">Enviada</span>
+                      ) : (
+                        <span className="truncate">
+                          {diaLima(e.fin) === d ? 'Cierra' : 'Abre'}
+                          <span className="hidden 2xl:inline"> {etiqueta(e.tipoEvaluacion)}</span>
+                        </span>
+                      )}
                     </span>
                   ))}
                   {etiquetas.length > 3 && (
@@ -236,6 +257,11 @@ export function Calendario({ rol }: { rol: Rol }) {
           <span className="flex items-center gap-1.5">
             <span className="h-px w-4 bg-white/50" /> Evaluación abierta ese día
           </span>
+          {rol === 'ESTUDIANTE' && (
+            <span className="flex items-center gap-1.5">
+              <CircleCheckIcon className="size-3 text-success" /> Evaluación enviada
+            </span>
+          )}
         </footer>
       </section>
 
@@ -280,6 +306,11 @@ export function Calendario({ rol }: { rol: Rol }) {
 
 type Clase = Extract<EventoAgenda, { tipo: 'CLASE' }>
 type Evaluacion = Extract<EventoAgenda, { tipo: 'EVALUACION' }>
+
+/** Día en que el estudiante envió su último intento, o null si no envió ninguno. */
+function enviadaEl(e: Evaluacion) {
+  return e.fechaEntrega ? diaLima(e.fechaEntrega) : null
+}
 
 function claseAbierta(c: Clase, ahora: number) {
   if (c.estado === 'FINALIZADA' || c.estado === 'CANCELADA') return false
@@ -368,14 +399,12 @@ function TarjetaEvaluacion({
   const fin = new Date(e.fin).getTime()
   const abierta = e.estado === 'PUBLICADA' && ahora >= ini && ahora <= fin
   const cierraEseDia = diaLima(e.fin) === dia
-  const agotada =
-    e.intentosUsados !== null && e.intentosUsados >= e.intentosPermitidos && !e.disponible
 
   let estado: { texto: string; variante: React.ComponentProps<typeof Badge>['variant'] }
-  if (e.estado === 'BORRADOR') estado = { texto: 'Borrador', variante: 'muted' }
+  if (e.fechaEntrega) estado = { texto: etiquetaEnviada(e.tipoEvaluacion), variante: 'success' }
+  else if (e.estado === 'BORRADOR') estado = { texto: 'Borrador', variante: 'muted' }
   else if (e.estado === 'CERRADA' || ahora > fin) estado = { texto: 'Cerrada', variante: 'muted' }
   else if (ahora < ini) estado = { texto: 'Próxima', variante: 'outline' }
-  else if (rol === 'ESTUDIANTE' && agotada) estado = { texto: 'Rendida', variante: 'success' }
   else estado = { texto: 'Habilitada', variante: 'default' }
 
   return (
@@ -391,6 +420,7 @@ function TarjetaEvaluacion({
           {etiqueta(e.tipoEvaluacion)}
         </span>
         <Badge variant={estado.variante} className="ml-1">
+          {e.fechaEntrega && <CircleCheckIcon className="size-3.5" />}
           {estado.texto}
         </Badge>
         <span className="ml-auto rounded-full bg-white px-2 py-0.5 font-display text-[10px] font-bold text-black">
@@ -399,6 +429,11 @@ function TarjetaEvaluacion({
       </div>
       <h3 className="mt-2 font-bold">{e.titulo}</h3>
       <p className="text-sm text-white/55">{e.curso}</p>
+      {e.fechaEntrega && (
+        <p className="mt-1 text-xs text-success">
+          Fecha de envío: {formatoFechaHora(e.fechaEntrega)}
+        </p>
+      )}
       <p className="mt-1 text-xs text-white/45">
         {ahora < ini ? `Se habilita el ${formatoFechaHora(e.inicio)} · ` : ''}
         {cierraEseDia
@@ -412,9 +447,9 @@ function TarjetaEvaluacion({
       <div className="mt-3 flex flex-wrap gap-2">
         {rol === 'ESTUDIANTE' ? (
           e.disponible ? (
-            <Button variant="solid" size="sm" asChild>
+            <Button variant={e.fechaEntrega ? 'outline' : 'solid'} size="sm" asChild>
               <Link to="/estudiante/evaluaciones/$idEvaluacion" params={{ idEvaluacion: e.id }}>
-                Resolver ahora
+                {e.fechaEntrega ? 'Resolver otro intento' : 'Resolver ahora'}
               </Link>
             </Button>
           ) : (

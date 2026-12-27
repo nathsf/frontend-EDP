@@ -1,15 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common'
-import type {
-  Asistencia,
-  EstadoAsistencia,
-  EstadoSesion,
-  GrabacionFormInput,
-  Sesion,
-  SesionFormInput,
+import {
+  puedePasarLista,
+  type Asistencia,
+  type EstadoAsistencia,
+  type EstadoSesion,
+  type GrabacionFormInput,
+  type RegistroAsistencia,
+  type Sesion,
+  type SesionFormInput,
 } from '@escuela/shared'
 import { and, asc, eq, gte, inArray, ne } from 'drizzle-orm'
 import type { UsuarioToken } from '../../common/decoradores'
-import { ErrorApi, noEncontrado } from '../../common/errores'
+import { ErrorApi, noEncontrado, reglaNegocio } from '../../common/errores'
 import { aFecha, iso } from '../../common/fechas'
 import { DB, type Db } from '../../database/conexion'
 import {
@@ -186,7 +188,7 @@ export class SesionesService {
     return visibles.map((m) => ({
       idMatricula: m.idMatricula,
       estudiante: nombres.get(m.idEstudiante) ?? '—',
-      estado: registradas.find((a) => a.idMatricula === m.idMatricula)?.estado ?? 'AUSENTE',
+      estado: registradas.find((a) => a.idMatricula === m.idMatricula)?.estado ?? null,
     }))
   }
 
@@ -197,9 +199,20 @@ export class SesionesService {
   ) {
     const s = await this.sesion(idSesion)
     await this.nucleo.exigirDocenteDelCurso(usr.idUsuario, s.idCurso)
+    if (!puedePasarLista(s)) {
+      throw reglaNegocio(
+        s.estado === 'CANCELADA'
+          ? 'La clase fue cancelada: no lleva asistencia'
+          : 'Podrás pasar lista cuando empiece la clase',
+      )
+    }
     if (!lista.length) return { ok: true }
     const mats = await this.db
-      .select({ id: matriculas.idMatricula, idCurso: matriculas.idCurso })
+      .select({
+        id: matriculas.idMatricula,
+        idCurso: matriculas.idCurso,
+        estado: matriculas.estado,
+      })
       .from(matriculas)
       .where(
         inArray(
@@ -210,6 +223,17 @@ export class SesionesService {
     if (lista.some((a) => mats.find((m) => m.id === a.idMatricula)?.idCurso !== s.idCurso)) {
       throw new ErrorApi(422, 'REFERENCIA_INVALIDA', 'Matrícula de otro curso')
     }
+    // Una matrícula que ya no está activa solo se corrige si tenía asistencia en esta clase.
+    const inactivas = mats.filter((m) => m.estado !== 'ACTIVA').map((m) => m.id)
+    if (inactivas.length) {
+      const previas = await this.db
+        .select({ id: asistencias.idMatricula })
+        .from(asistencias)
+        .where(and(eq(asistencias.idSesion, idSesion), inArray(asistencias.idMatricula, inactivas)))
+      if (previas.length < inactivas.length) {
+        throw reglaNegocio('Hay estudiantes sin matrícula activa. Actualiza la lista.')
+      }
+    }
     await this.db.transaction(async (tx) => {
       for (const a of lista) {
         await tx
@@ -219,6 +243,66 @@ export class SesionesService {
       }
     })
     return { ok: true }
+  }
+
+  /** Clases ya empezadas del curso por estudiante, para el registro del docente. */
+  async registroDelCurso(usr: UsuarioToken, idCurso: number): Promise<RegistroAsistencia> {
+    await this.nucleo.cursoPorId(idCurso)
+    await this.nucleo.exigirDocenteDelCurso(usr.idUsuario, idCurso)
+    const [filas, mats, marcas] = await Promise.all([
+      this.db
+        .select()
+        .from(sesiones)
+        .where(eq(sesiones.idCurso, idCurso))
+        .orderBy(asc(sesiones.fechaInicio), asc(sesiones.idSesion)),
+      this.db.select().from(matriculas).where(eq(matriculas.idCurso, idCurso)),
+      this.db
+        .select({
+          idSesion: asistencias.idSesion,
+          idMatricula: asistencias.idMatricula,
+          estado: asistencias.estado,
+        })
+        .from(asistencias)
+        .innerJoin(sesiones, eq(sesiones.idSesion, asistencias.idSesion))
+        .where(eq(sesiones.idCurso, idCurso)),
+    ])
+    const ahora = new Date()
+    const dictadas = filas.filter((s) => puedePasarLista(s, ahora))
+    const idsDictadas = new Set(dictadas.map((s) => s.idSesion))
+    const validas = marcas.filter((a) => idsDictadas.has(a.idSesion))
+    const activas = mats.filter((m) => m.estado === 'ACTIVA')
+    const visibles = mats.filter(
+      (m) => m.estado === 'ACTIVA' || validas.some((a) => a.idMatricula === m.idMatricula),
+    )
+    const nombres = await this.nucleo.nombresEstudiantes(visibles.map((m) => m.idEstudiante))
+    return {
+      sesiones: dictadas.map((s) => {
+        const marcados = new Set(
+          validas.filter((a) => a.idSesion === s.idSesion).map((a) => a.idMatricula),
+        )
+        return {
+          idSesion: s.idSesion,
+          titulo: s.titulo,
+          fechaInicio: iso(s.fechaInicio),
+          fechaFin: iso(s.fechaFin),
+          estado: s.estado,
+          sinMarcar:
+            s.estado === 'FINALIZADA'
+              ? 0
+              : activas.filter((m) => !marcados.has(m.idMatricula)).length,
+        }
+      }),
+      estudiantes: visibles
+        .map((m) => ({
+          idMatricula: m.idMatricula,
+          estudiante: nombres.get(m.idEstudiante) ?? '—',
+          estadoMatricula: m.estado,
+          marcas: validas
+            .filter((a) => a.idMatricula === m.idMatricula)
+            .map(({ idSesion, estado }) => ({ idSesion, estado })),
+        }))
+        .sort((a, b) => a.estudiante.localeCompare(b.estudiante, 'es')),
+    }
   }
 
   async misAsistencias(usr: UsuarioToken, idCurso: number) {

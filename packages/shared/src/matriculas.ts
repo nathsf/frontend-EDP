@@ -8,6 +8,8 @@ import {
   PLATAFORMAS_SESION,
   RESULTADOS_MATRICULA,
   TIPOS_EVALUACION,
+  type EstadoAsistencia,
+  type EstadoSesion,
 } from './enums'
 
 export const matriculaSchema = z.object({
@@ -90,9 +92,77 @@ export type GrabacionFormInput = z.infer<typeof grabacionFormSchema>
 export const asistenciaSchema = z.object({
   idMatricula: z.number().int(),
   estudiante: z.string(),
-  estado: z.enum(ESTADOS_ASISTENCIA),
+  /** null: el docente todavía no la marcó. */
+  estado: z.enum(ESTADOS_ASISTENCIA).nullable(),
 })
 export type Asistencia = z.infer<typeof asistenciaSchema>
+
+export const guardarAsistenciasSchema = z.object({
+  asistencias: z
+    .array(
+      z.object({ idMatricula: z.number().int().positive(), estado: z.enum(ESTADOS_ASISTENCIA) }),
+    )
+    .max(500),
+})
+export type GuardarAsistenciasInput = z.infer<typeof guardarAsistenciasSchema>
+
+/** Se pasa lista desde que la clase empieza: por hora de inicio o porque el docente la inició. */
+export function puedePasarLista(
+  s: { estado: EstadoSesion; fechaInicio: string | Date },
+  ahora: Date = new Date(),
+): boolean {
+  if (s.estado === 'CANCELADA') return false
+  return s.estado !== 'PROGRAMADA' || new Date(s.fechaInicio) <= ahora
+}
+
+export interface ResumenAsistencia {
+  presentes: number
+  tardanzas: number
+  ausentes: number
+  justificados: number
+  /** Entero de 0 a 100, o null si no hay clases que cuenten. */
+  porcentaje: number | null
+}
+
+/** La tardanza cuenta como asistencia; la falta justificada no suma ni resta. */
+export function resumirAsistencia(estados: readonly EstadoAsistencia[]): ResumenAsistencia {
+  const n = (e: EstadoAsistencia) => estados.filter((x) => x === e).length
+  const presentes = n('PRESENTE')
+  const tardanzas = n('TARDANZA')
+  const ausentes = n('AUSENTE')
+  const cuentan = presentes + tardanzas + ausentes
+  return {
+    presentes,
+    tardanzas,
+    ausentes,
+    justificados: n('JUSTIFICADO'),
+    porcentaje: cuentan ? Math.round((100 * (presentes + tardanzas)) / cuentan) : null,
+  }
+}
+
+/** Registro de asistencia de un curso: sus clases ya empezadas por sus estudiantes. */
+export const registroAsistenciaSchema = z.object({
+  sesiones: z.array(
+    z.object({
+      idSesion: z.number().int(),
+      titulo: z.string(),
+      fechaInicio: z.string(),
+      fechaFin: z.string(),
+      estado: z.enum(ESTADOS_SESION),
+      /** Estudiantes activos que faltan marcar (0 si la clase ya finalizó). */
+      sinMarcar: z.number().int(),
+    }),
+  ),
+  estudiantes: z.array(
+    z.object({
+      idMatricula: z.number().int(),
+      estudiante: z.string(),
+      estadoMatricula: z.enum(ESTADOS_MATRICULA),
+      marcas: z.array(z.object({ idSesion: z.number().int(), estado: z.enum(ESTADOS_ASISTENCIA) })),
+    }),
+  ),
+})
+export type RegistroAsistencia = z.infer<typeof registroAsistenciaSchema>
 
 // ---- Certificados ----
 
@@ -143,6 +213,8 @@ export const eventoAgendaSchema = z.discriminatedUnion('tipo', [
     intentosPermitidos: z.number().int(),
     /** Estudiante: intentos ya usados. */
     intentosUsados: z.number().int().nullable(),
+    /** Estudiante: fecha de su última entrega; null si aún no envía ningún intento. */
+    fechaEntrega: z.string().nullable(),
     /** Estudiante: puede rendirla ahora (publicada, dentro de horario, con intentos). */
     disponible: z.boolean(),
     /** Docente: respuestas abiertas entregadas sin calificar. */

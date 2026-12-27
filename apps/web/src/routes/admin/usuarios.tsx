@@ -36,7 +36,7 @@ import {
 import { tiposDocumentoQuery } from '@/features/auth/api'
 import { CampoDocumento, ID_DNI } from '@/features/auth/components/campo-documento'
 import { useCambiarEstadoUsuario, useCrearUsuario, usuariosQuery } from '@/features/usuarios/api'
-import { mensajeDeError } from '@/lib/api-client'
+import { ApiError, mensajeDeError } from '@/lib/api-client'
 import { formatoFechaHora } from '@/lib/fechas'
 
 export const Route = createFileRoute('/admin/usuarios')({
@@ -176,6 +176,17 @@ function DialogNuevoUsuario({ onClose }: { onClose: () => void }) {
   })
   const { errors } = form.formState
   const rol = form.watch('rol')
+
+  function alFallar(e: unknown) {
+    toast.error(mensajeDeError(e))
+    // Documento repetido: se limpia el número para ingresar otro; el resto del formulario se conserva.
+    if (e instanceof ApiError && e.codigo === 'DUPLICADO' && e.detalles?.numeroDocumento) {
+      form.setValue('numeroDocumento', '')
+      form.setError('numeroDocumento', { message: `${e.message}. Ingresa otro.` })
+      form.setFocus('numeroDocumento')
+    }
+  }
+
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-xl">
@@ -194,7 +205,7 @@ function DialogNuevoUsuario({ onClose }: { onClose: () => void }) {
                 toast.success('Usuario creado')
                 onClose()
               },
-              onError: (e) => toast.error(mensajeDeError(e)),
+              onError: alFallar,
             }),
           )}
         >
