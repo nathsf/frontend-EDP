@@ -1,8 +1,11 @@
 import type {
   Asistencia,
+  EstadoAsistencia,
   EventoAgenda,
   EstadoSesion,
   GrabacionFormInput,
+  GuardarAsistenciasInput,
+  RegistroAsistencia,
   Sesion,
   SesionFormInput,
 } from '@escuela/shared'
@@ -30,11 +33,16 @@ export const asistenciasQuery = (idSesion: number) =>
     queryKey: ['asistencias', idSesion],
     queryFn: () => http.get<Asistencia[]>(`/sesiones/${idSesion}/asistencias`),
   })
+export const registroAsistenciaQuery = (idCurso: number) =>
+  queryOptions({
+    queryKey: ['asistencias', 'curso', idCurso],
+    queryFn: () => http.get<RegistroAsistencia>(`/cursos/${idCurso}/asistencias`),
+  })
 export const misAsistenciasQuery = (idCurso: number) =>
   queryOptions({
     queryKey: ['asistencias', 'mias', idCurso],
     queryFn: () =>
-      http.get<{ idSesion: number; estado: Asistencia['estado'] }[]>(`/mis-asistencias/${idCurso}`),
+      http.get<{ idSesion: number; estado: EstadoAsistencia }[]>(`/mis-asistencias/${idCurso}`),
   })
 
 export function useSesionesDocente(idCurso: number) {
@@ -59,14 +67,9 @@ export function useSesionesDocente(idCurso: number) {
       onSuccess: invalidar,
     }),
     guardarAsistencia: useMutation({
-      mutationFn: ({
-        idSesion,
-        asistencias,
-      }: {
-        idSesion: number
-        asistencias: Pick<Asistencia, 'idMatricula' | 'estado'>[]
-      }) => http.put(`/sesiones/${idSesion}/asistencias`, { asistencias }),
-      onSuccess: (_d, v) => qc.invalidateQueries({ queryKey: ['asistencias', v.idSesion] }),
+      mutationFn: ({ idSesion, asistencias }: GuardarAsistenciasInput & { idSesion: number }) =>
+        http.put(`/sesiones/${idSesion}/asistencias`, { asistencias }),
+      onSuccess: () => qc.invalidateQueries({ queryKey: ['asistencias'] }),
     }),
   }
 }

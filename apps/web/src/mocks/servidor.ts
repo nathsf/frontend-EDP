@@ -11,9 +11,11 @@ import {
   type Curso,
   type Evaluacion,
   type EventoAgenda,
+  type GuardarAsistenciasInput,
   type Intento,
   type Matricula,
   type Modulo,
+  type RegistroAsistencia,
   type RespuestaPorCalificar,
   type Rol,
   type Sesion,
@@ -21,6 +23,7 @@ import {
   TRANSICIONES_MATRICULA,
   esDniValido,
   esRucValido,
+  puedePasarLista,
   validarPuntajes,
 } from '@escuela/shared'
 import { ApiError } from '@/lib/api-error'
@@ -1172,24 +1175,45 @@ ruta('GET', '/sesiones/:id/asistencias', ['DOCENTE'], (ctx): Asistencia[] => {
     .filter(
       (m) =>
         m.idCurso === s.idCurso &&
-        (m.estado === 'ACTIVA' || db.asistencias.some((a) => a.idMatricula === m.idMatricula)),
+        (m.estado === 'ACTIVA' ||
+          db.asistencias.some((a) => a.idSesion === s.idSesion && a.idMatricula === m.idMatricula)),
     )
     .map((m) => ({
       idMatricula: m.idMatricula,
       estudiante: nombreEstudiante(m.idEstudiante),
       estado:
         db.asistencias.find((a) => a.idSesion === s.idSesion && a.idMatricula === m.idMatricula)
-          ?.estado ?? 'AUSENTE',
+          ?.estado ?? null,
     }))
 })
 ruta('PUT', '/sesiones/:id/asistencias', ['DOCENTE'], (ctx) => {
   const s = db.sesiones.find((x) => x.idSesion === num(ctx.params.id))
   if (!s) throw new ErrorMock(404, 'NO_ENCONTRADO', 'Sesión no encontrada')
   exigirDocenteDelCurso(yo(ctx).idUsuario, s.idCurso)
-  for (const a of ctx.body.asistencias as { idMatricula: number; estado: Asistencia['estado'] }[]) {
+  if (!puedePasarLista(s))
+    throw new ErrorMock(
+      409,
+      'REGLA_NEGOCIO',
+      s.estado === 'CANCELADA'
+        ? 'La clase fue cancelada: no lleva asistencia'
+        : 'Podrás pasar lista cuando empiece la clase',
+    )
+  const lista = (ctx.body as GuardarAsistenciasInput).asistencias
+  for (const a of lista) {
     const m = db.matriculas.find((x) => x.idMatricula === a.idMatricula)
     if (!m || m.idCurso !== s.idCurso)
       throw new ErrorMock(422, 'REFERENCIA_INVALIDA', 'Matrícula de otro curso')
+    if (
+      m.estado !== 'ACTIVA' &&
+      !db.asistencias.some((x) => x.idSesion === s.idSesion && x.idMatricula === a.idMatricula)
+    )
+      throw new ErrorMock(
+        409,
+        'REGLA_NEGOCIO',
+        'Hay estudiantes sin matrícula activa. Actualiza la lista.',
+      )
+  }
+  for (const a of lista) {
     const previa = db.asistencias.find(
       (x) => x.idSesion === s.idSesion && x.idMatricula === a.idMatricula,
     )
@@ -1197,6 +1221,44 @@ ruta('PUT', '/sesiones/:id/asistencias', ['DOCENTE'], (ctx) => {
     else db.asistencias.push({ idSesion: s.idSesion, idMatricula: a.idMatricula, estado: a.estado })
   }
   return { ok: true }
+})
+ruta('GET', '/cursos/:id/asistencias', ['DOCENTE'], (ctx): RegistroAsistencia => {
+  const id = num(ctx.params.id)
+  cursoPorId(id)
+  exigirDocenteDelCurso(yo(ctx).idUsuario, id)
+  const dictadas = db.sesiones
+    .filter((s) => s.idCurso === id && puedePasarLista(s))
+    .sort((a, b) => a.fechaInicio.localeCompare(b.fechaInicio))
+  const marcas = db.asistencias.filter((a) => dictadas.some((s) => s.idSesion === a.idSesion))
+  const mats = db.matriculas.filter((m) => m.idCurso === id)
+  return {
+    sesiones: dictadas.map((s) => ({
+      idSesion: s.idSesion,
+      titulo: s.titulo,
+      fechaInicio: s.fechaInicio,
+      fechaFin: s.fechaFin,
+      estado: s.estado,
+      sinMarcar:
+        s.estado === 'FINALIZADA'
+          ? 0
+          : mats.filter(
+              (m) =>
+                m.estado === 'ACTIVA' &&
+                !marcas.some((a) => a.idSesion === s.idSesion && a.idMatricula === m.idMatricula),
+            ).length,
+    })),
+    estudiantes: mats
+      .filter((m) => m.estado === 'ACTIVA' || marcas.some((a) => a.idMatricula === m.idMatricula))
+      .map((m) => ({
+        idMatricula: m.idMatricula,
+        estudiante: nombreEstudiante(m.idEstudiante),
+        estadoMatricula: m.estado,
+        marcas: marcas
+          .filter((a) => a.idMatricula === m.idMatricula)
+          .map(({ idSesion, estado }) => ({ idSesion, estado })),
+      }))
+      .sort((a, b) => a.estudiante.localeCompare(b.estudiante, 'es')),
+  }
 })
 ruta('GET', '/mis-asistencias/:idCurso', ['ESTUDIANTE'], (ctx) => {
   const m = matriculaActivaDe(yo(ctx).idUsuario, num(ctx.params.idCurso))
