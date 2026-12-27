@@ -169,6 +169,32 @@ describe.skipIf(!URL_PRUEBAS)('API /api/v1 (MySQL)', () => {
   })
 
   describe('asistencias', () => {
+    it('el administrador consulta por curso y docente, sin poder modificar', async () => {
+      const todas = await api('get', '/admin/asistencias', 'admin')
+      expect(todas.status, JSON.stringify(todas.body)).toBe(200)
+      const clase2 = todas.body.find((s: { idSesion: number }) => s.idSesion === 2)
+      expect(clase2).toMatchObject({
+        idCurso: 2,
+        idDocente: 1,
+        docente: 'Carlos Rojas Paredes',
+        resumen: { presentes: 1, ausentes: 1, porcentaje: 50 },
+        sinMarcar: 0,
+      })
+      expect(todas.body.some((s: { idSesion: number }) => s.idSesion === 4)).toBe(false)
+
+      const filtrar = async (qs: string) =>
+        (await api('get', `/admin/asistencias?${qs}`, 'admin')).body as { idSesion: number }[]
+      expect((await filtrar('idCurso=2&idDocente=1')).map((s) => s.idSesion)).toEqual([2, 1])
+      expect(await filtrar('idCurso=1&idDocente=1')).toEqual([])
+      expect((await api('get', '/admin/asistencias?idCurso=x', 'admin')).status).toBe(422)
+
+      const lista = await api('get', '/sesiones/2/asistencias', 'admin')
+      expect(lista.body).toHaveLength(2)
+      expect((await api('get', '/admin/asistencias', 'docente')).status).toBe(403)
+      const put = await api('put', '/sesiones/2/asistencias', 'admin').send({ asistencias: [] })
+      expect(put.status).toBe(403)
+    })
+
     it('el docente pasa lista y ve el registro del curso', async () => {
       type Fila = { idMatricula: number; estado: string | null }
       const futura = await api('put', '/sesiones/4/asistencias', 'docente').send({

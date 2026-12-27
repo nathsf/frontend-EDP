@@ -19,6 +19,7 @@ import { Route as RegistroRouteImport } from './routes/registro'
 import { Route as PublicoIndexRouteImport } from './routes/_publico/index'
 import { Route as PublicoValidarCertificadoRouteImport } from './routes/_publico/validar-certificado'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as AdminAsistenciasRouteImport } from './routes/admin/asistencias'
 import { Route as AdminCertificadosRouteImport } from './routes/admin/certificados'
 import { Route as AdminMatriculasRouteImport } from './routes/admin/matriculas'
 import { Route as AdminPagosRouteImport } from './routes/admin/pagos'
@@ -91,6 +92,11 @@ const PublicoValidarCertificadoRoute =
 const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminAsistenciasRoute = AdminAsistenciasRouteImport.update({
+  id: '/asistencias',
+  path: '/asistencias',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminCertificadosRoute = AdminCertificadosRouteImport.update({
@@ -220,6 +226,7 @@ export interface FileRoutesByFullPath {
   '/recuperar': typeof RecuperarRoute
   '/registro': typeof RegistroRoute
   '/validar-certificado': typeof PublicoValidarCertificadoRoute
+  '/admin/asistencias': typeof AdminAsistenciasRoute
   '/admin/certificados': typeof AdminCertificadosRoute
   '/admin/matriculas': typeof AdminMatriculasRoute
   '/admin/pagos': typeof AdminPagosRoute
@@ -250,6 +257,7 @@ export interface FileRoutesByTo {
   '/recuperar': typeof RecuperarRoute
   '/registro': typeof RegistroRoute
   '/validar-certificado': typeof PublicoValidarCertificadoRoute
+  '/admin/asistencias': typeof AdminAsistenciasRoute
   '/admin/certificados': typeof AdminCertificadosRoute
   '/admin/matriculas': typeof AdminMatriculasRoute
   '/admin/pagos': typeof AdminPagosRoute
@@ -286,6 +294,7 @@ export interface FileRoutesById {
   '/recuperar': typeof RecuperarRoute
   '/registro': typeof RegistroRoute
   '/_publico/validar-certificado': typeof PublicoValidarCertificadoRoute
+  '/admin/asistencias': typeof AdminAsistenciasRoute
   '/admin/certificados': typeof AdminCertificadosRoute
   '/admin/matriculas': typeof AdminMatriculasRoute
   '/admin/pagos': typeof AdminPagosRoute
@@ -323,6 +332,7 @@ export interface FileRouteTypes {
     | '/recuperar'
     | '/registro'
     | '/validar-certificado'
+    | '/admin/asistencias'
     | '/admin/certificados'
     | '/admin/matriculas'
     | '/admin/pagos'
@@ -353,6 +363,7 @@ export interface FileRouteTypes {
     | '/recuperar'
     | '/registro'
     | '/validar-certificado'
+    | '/admin/asistencias'
     | '/admin/certificados'
     | '/admin/matriculas'
     | '/admin/pagos'
@@ -388,6 +399,7 @@ export interface FileRouteTypes {
     | '/recuperar'
     | '/registro'
     | '/_publico/validar-certificado'
+    | '/admin/asistencias'
     | '/admin/certificados'
     | '/admin/matriculas'
     | '/admin/pagos'
@@ -495,6 +507,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/admin/'
       preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/asistencias': {
+      id: '/admin/asistencias'
+      path: '/asistencias'
+      fullPath: '/admin/asistencias'
+      preLoaderRoute: typeof AdminAsistenciasRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/admin/certificados': {
@@ -662,6 +681,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AdminRouteRouteChildren {
+  AdminAsistenciasRoute: typeof AdminAsistenciasRoute
   AdminCertificadosRoute: typeof AdminCertificadosRoute
   AdminMatriculasRoute: typeof AdminMatriculasRoute
   AdminPagosRoute: typeof AdminPagosRoute
@@ -674,6 +694,7 @@ interface AdminRouteRouteChildren {
 }
 
 const AdminRouteRouteChildren: AdminRouteRouteChildren = {
+  AdminAsistenciasRoute: AdminAsistenciasRoute,
   AdminCertificadosRoute: AdminCertificadosRoute,
   AdminMatriculasRoute: AdminMatriculasRoute,
   AdminPagosRoute: AdminPagosRoute,

@@ -1,15 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common'
 import {
   puedePasarLista,
+  resumirAsistencia,
   type Asistencia,
+  type AsistenciaSesion,
   type EstadoAsistencia,
   type EstadoSesion,
+  type FiltroAsistencias,
   type GrabacionFormInput,
   type RegistroAsistencia,
   type Sesion,
   type SesionFormInput,
 } from '@escuela/shared'
-import { and, asc, eq, gte, inArray, ne } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gte, inArray, isNull, ne } from 'drizzle-orm'
 import type { UsuarioToken } from '../../common/decoradores'
 import { ErrorApi, noEncontrado, reglaNegocio } from '../../common/errores'
 import { aFecha, iso } from '../../common/fechas'
@@ -169,7 +172,9 @@ export class SesionesService {
 
   async asistenciasDe(usr: UsuarioToken, idSesion: number): Promise<Asistencia[]> {
     const s = await this.sesion(idSesion)
-    await this.nucleo.exigirDocenteDelCurso(usr.idUsuario, s.idCurso)
+    if (!usr.roles.includes('ADMIN')) {
+      await this.nucleo.exigirDocenteDelCurso(usr.idUsuario, s.idCurso)
+    }
     const [mats, registradas] = await Promise.all([
       this.db
         .select()
@@ -300,6 +305,79 @@ export class SesionesService {
         }))
         .sort((a, b) => a.estudiante.localeCompare(b.estudiante, 'es')),
     }
+  }
+
+  /** Clases ya empezadas de toda la escuela, de la más reciente a la más antigua. */
+  async asistenciasPorSesion(filtro: FiltroAsistencias): Promise<AsistenciaSesion[]> {
+    const filas = await this.db
+      .select({
+        s: sesiones,
+        codigoCurso: cursos.codigo,
+        curso: cursos.nombre,
+        nombres: usuarios.nombres,
+        apellidos: usuarios.apellidos,
+      })
+      .from(sesiones)
+      .innerJoin(cursos, eq(cursos.idCurso, sesiones.idCurso))
+      .innerJoin(docentes, eq(docentes.idDocente, sesiones.idDocente))
+      .innerJoin(usuarios, eq(usuarios.idUsuario, docentes.idUsuario))
+      .where(
+        and(
+          filtro.idCurso ? eq(sesiones.idCurso, filtro.idCurso) : undefined,
+          filtro.idDocente ? eq(sesiones.idDocente, filtro.idDocente) : undefined,
+        ),
+      )
+      .orderBy(desc(sesiones.fechaInicio), desc(sesiones.idSesion))
+    const ahora = new Date()
+    const dictadas = filas.filter(({ s }) => puedePasarLista(s, ahora))
+    if (!dictadas.length) return []
+    const ids = dictadas.map(({ s }) => s.idSesion)
+    const [marcas, faltantes] = await Promise.all([
+      this.db
+        .select({ idSesion: asistencias.idSesion, estado: asistencias.estado })
+        .from(asistencias)
+        .where(inArray(asistencias.idSesion, ids)),
+      this.db
+        .select({ idSesion: sesiones.idSesion, n: count() })
+        .from(sesiones)
+        .innerJoin(
+          matriculas,
+          and(eq(matriculas.idCurso, sesiones.idCurso), eq(matriculas.estado, 'ACTIVA')),
+        )
+        .leftJoin(
+          asistencias,
+          and(
+            eq(asistencias.idSesion, sesiones.idSesion),
+            eq(asistencias.idMatricula, matriculas.idMatricula),
+          ),
+        )
+        .where(
+          and(
+            inArray(sesiones.idSesion, ids),
+            ne(sesiones.estado, 'FINALIZADA'),
+            isNull(asistencias.idMatricula),
+          ),
+        )
+        .groupBy(sesiones.idSesion),
+    ])
+    const porSesion = new Map<number, EstadoAsistencia[]>()
+    for (const m of marcas) {
+      porSesion.set(m.idSesion, [...(porSesion.get(m.idSesion) ?? []), m.estado])
+    }
+    return dictadas.map(({ s, codigoCurso, curso, ...d }) => ({
+      idSesion: s.idSesion,
+      titulo: s.titulo,
+      fechaInicio: iso(s.fechaInicio),
+      fechaFin: iso(s.fechaFin),
+      estado: s.estado,
+      idCurso: s.idCurso,
+      codigoCurso,
+      curso,
+      idDocente: s.idDocente,
+      docente: nombreCompleto(d),
+      resumen: resumirAsistencia(porSesion.get(s.idSesion) ?? []),
+      sinMarcar: faltantes.find((f) => f.idSesion === s.idSesion)?.n ?? 0,
+    }))
   }
 
   async misAsistencias(usr: UsuarioToken, idCurso: number) {
