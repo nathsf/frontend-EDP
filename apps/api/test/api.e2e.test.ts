@@ -149,7 +149,8 @@ describe.skipIf(!URL_PRUEBAS)('API /api/v1 (MySQL)', () => {
       const dupDoc = await api('post', '/auth/registro').send({ ...base, correo: 'otro@correo.pe' })
       expect(dupDoc.body).toMatchObject({
         codigo: 'DUPLICADO',
-        mensaje: 'Ese documento ya está registrado',
+        mensaje: 'Ya existe un usuario con ese documento',
+        detalles: { numeroDocumento: ['Ya existe un usuario con ese documento'] },
       })
       const dniMalo = await api('post', '/auth/registro').send({
         ...base,
@@ -486,6 +487,11 @@ describe.skipIf(!URL_PRUEBAS)('API /api/v1 (MySQL)', () => {
         (e: { tipo: string; id: number }) => e.tipo === 'EVALUACION' && e.id === 1,
       )
       expect(pc1).toMatchObject({ intentosUsados: 2, disponible: false, porCalificar: null })
+      expect(Date.parse(pc1.fechaEntrega)).toBeGreaterThan(Date.now() - 600_000)
+      const pendiente = est.body.find(
+        (e: { tipo: string; id: number }) => e.tipo === 'EVALUACION' && e.id === 3,
+      )
+      expect(pendiente).toMatchObject({ intentosUsados: 0, fechaEntrega: null })
       expect(
         est.body.some((e: { id: number; tipo: string }) => e.tipo === 'EVALUACION' && e.id === 2),
       ).toBe(false)
@@ -530,6 +536,18 @@ describe.skipIf(!URL_PRUEBAS)('API /api/v1 (MySQL)', () => {
         nombreCompleto: 'Karina Salazar Rivera',
         especialidad: 'Instalaciones MEP',
       })
+      // El documento repetido se avisa aunque el correo también lo esté.
+      const repetido = await api('post', '/usuarios', 'admin').send({
+        nombres: 'Karina',
+        apellidos: 'Salazar Rivera',
+        correo: 'karina.salazar@escueladigital.pe',
+        rol: 'ESTUDIANTE',
+        idTipoDocumento: 1,
+        numeroDocumento: '45678901',
+        password: 'Docente2026',
+      })
+      expect(repetido.status).toBe(409)
+      expect(repetido.body.detalles).toHaveProperty('numeroDocumento')
     })
 
     it('inhabilita tipos de documento y bloquea cuentas al instante', async () => {

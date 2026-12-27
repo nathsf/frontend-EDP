@@ -143,6 +143,8 @@ export const eventoAgendaSchema = z.discriminatedUnion('tipo', [
     intentosPermitidos: z.number().int(),
     /** Estudiante: intentos ya usados. */
     intentosUsados: z.number().int().nullable(),
+    /** Estudiante: fecha de su última entrega; null si aún no envía ningún intento. */
+    fechaEntrega: z.string().nullable(),
     /** Estudiante: puede rendirla ahora (publicada, dentro de horario, con intentos). */
     disponible: z.boolean(),
     /** Docente: respuestas abiertas entregadas sin calificar. */
