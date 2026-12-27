@@ -104,6 +104,18 @@ export async function sembrar(url: string) {
       await tx
         .insert(t.certificados)
         .values(d.certificados.map((c) => ({ ...c, fechaEmision: fecha(c.fechaEmision) })))
+      await tx.insert(t.planesPago).values(d.planesPago)
+      await tx
+        .insert(t.cronogramasPago)
+        .values(d.cronogramas.map((c) => ({ ...c, fechaCreacion: fecha(c.fechaCreacion) })))
+      await tx.insert(t.cuotas).values(d.cuotas)
+      await tx.insert(t.pagos).values(
+        d.pagos.map((p) => ({
+          ...p,
+          fechaRegistro: fecha(p.fechaRegistro),
+          fechaRevision: fechaONula(p.fechaRevision),
+        })),
+      )
       await tx.insert(t.anuncios).values(
         d.anuncios.map((a) => ({
           ...a,

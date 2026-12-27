@@ -5,6 +5,7 @@ import { Bienvenida } from '@/components/bienvenida'
 import { EmptyState, Progress, Skeleton } from '@/components/ui/misc'
 import { EstadoBadge } from '@/components/estado-badge'
 import { misMatriculasQuery } from '@/features/matriculas/api'
+import { AvisoPagos } from '@/features/pagos/components/aviso-pagos'
 import { AlertaClaseEnVivo } from '@/features/sesiones/components/alerta-clase'
 import { ProximasClases } from '@/features/sesiones/components/proximas-clases'
 
@@ -26,6 +27,7 @@ function MisCursos() {
         }
       />
       <AlertaClaseEnVivo />
+      <AvisoPagos />
       <div className="grid gap-8 xl:grid-cols-[1fr_340px]">
         <section>
           <h2 className="mb-3 text-lg font-bold">En curso</h2>

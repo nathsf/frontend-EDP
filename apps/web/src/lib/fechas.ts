@@ -24,6 +24,10 @@ const horaFmt = new Intl.DateTimeFormat('es-PE', {
 export function formatoFecha(iso: string | null | undefined): string {
   return iso ? fechaFmt.format(new Date(iso)) : '—'
 }
+/** Fecha sin hora (AAAA-MM-DD, columnas DATE): se muestra tal cual, sin moverla de zona horaria. */
+export function formatoDia(dia: string | null | undefined): string {
+  return dia ? formatoFecha(`${dia}T12:00:00Z`) : '—'
+}
 export function formatoFechaHora(iso: string | null | undefined): string {
   return iso ? fechaHoraFmt.format(new Date(iso)) : '—'
 }

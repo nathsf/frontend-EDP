@@ -11,6 +11,7 @@ import { ContenidoModule } from './modulos/contenido/contenido.module'
 import { CursosModule } from './modulos/cursos/cursos.module'
 import { EvaluacionesModule } from './modulos/evaluaciones/evaluaciones.module'
 import { MatriculasModule } from './modulos/matriculas/matriculas.module'
+import { PagosModule } from './modulos/pagos/pagos.module'
 import { SesionesModule } from './modulos/sesiones/sesiones.module'
 import { UsuariosModule } from './modulos/usuarios/usuarios.module'
 import { NucleoModule } from './nucleo/nucleo.module'
@@ -33,6 +34,7 @@ export class AppModule {
         CursosModule,
         EvaluacionesModule,
         MatriculasModule,
+        PagosModule,
         SesionesModule,
         UsuariosModule,
       ],

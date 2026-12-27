@@ -61,6 +61,30 @@ export type EstadoIntento = (typeof ESTADOS_INTENTO)[number]
 export const ESTADOS_CERTIFICADO = ['EMITIDO', 'ANULADO'] as const
 export type EstadoCertificado = (typeof ESTADOS_CERTIFICADO)[number]
 
+export const MEDIOS_PAGO = [
+  'YAPE',
+  'PLIN',
+  'TRANSFERENCIA',
+  'DEPOSITO',
+  'TARJETA',
+  'EFECTIVO',
+] as const
+export type MedioPago = (typeof MEDIOS_PAGO)[number]
+
+export const ESTADOS_PAGO = ['POR_VERIFICAR', 'VERIFICADO', 'RECHAZADO'] as const
+export type EstadoPago = (typeof ESTADOS_PAGO)[number]
+
+export const ESTADOS_CRONOGRAMA = ['VIGENTE', 'ANULADO'] as const
+export type EstadoCronograma = (typeof ESTADOS_CRONOGRAMA)[number]
+
+/** No se guarda en la base: se calcula con los pagos y la fecha de vencimiento. */
+export const ESTADOS_CUOTA = ['PENDIENTE', 'EN_REVISION', 'PAGADA', 'VENCIDA'] as const
+export type EstadoCuota = (typeof ESTADOS_CUOTA)[number]
+
+/** Resumen calculado de todo el cronograma. */
+export const SITUACIONES_CRONOGRAMA = ['AL_DIA', 'ATRASADO', 'COMPLETO', 'ANULADO'] as const
+export type SituacionCronograma = (typeof SITUACIONES_CRONOGRAMA)[number]
+
 /** Transiciones de curso que el backend permite (sección 6.3 del análisis). */
 export const TRANSICIONES_CURSO: Record<EstadoCurso, readonly EstadoCurso[]> = {
   BORRADOR: ['PUBLICADO', 'CANCELADO'],
@@ -139,6 +163,22 @@ export const ETIQUETAS: Record<string, string> = {
   MEET: 'Google Meet',
   TEAMS: 'Microsoft Teams',
   JITSI: 'Jitsi Meet',
+  YAPE: 'Yape',
+  PLIN: 'Plin',
+  TRANSFERENCIA: 'Transferencia',
+  DEPOSITO: 'Depósito',
+  TARJETA: 'Tarjeta',
+  EFECTIVO: 'Efectivo',
+  POR_VERIFICAR: 'Por verificar',
+  VERIFICADO: 'Verificado',
+  RECHAZADO: 'Rechazado',
+  VIGENTE: 'Vigente',
+  EN_REVISION: 'En revisión',
+  PAGADA: 'Pagada',
+  VENCIDA: 'Vencida',
+  AL_DIA: 'Al día',
+  ATRASADO: 'Atrasado',
+  COMPLETO: 'Pagado por completo',
 }
 
 export function etiqueta(valor: string): string {

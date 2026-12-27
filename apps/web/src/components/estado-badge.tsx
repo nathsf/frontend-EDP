@@ -31,6 +31,15 @@ const VARIANTES: Record<string, Variante> = {
   CANCELADA: 'destructive',
   ANULADO: 'destructive',
   BLOQUEADO: 'destructive',
+  AL_DIA: 'success',
+  COMPLETO: 'success',
+  PAGADA: 'success',
+  VERIFICADO: 'success',
+  EN_REVISION: 'default',
+  POR_VERIFICAR: 'warning',
+  ATRASADO: 'destructive',
+  VENCIDA: 'destructive',
+  RECHAZADO: 'destructive',
 }
 
 export function EstadoBadge({ estado, className }: { estado: string; className?: string }) {
