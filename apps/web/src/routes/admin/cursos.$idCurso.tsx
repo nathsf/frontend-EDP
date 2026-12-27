@@ -1,3 +1,4 @@
+import type { Curso } from '@escuela/shared'
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { ArrowLeftIcon } from 'lucide-react'
@@ -12,7 +13,7 @@ import {
   cursoQuery,
   cursosAdminQuery,
   docentesQuery,
-  useAsignarDocentes,
+  useAsignarDocente,
   useCambiarEstadoCurso,
   useGuardarCurso,
   useGuardarPrerrequisitos,
@@ -109,7 +110,7 @@ function CursoAdmin() {
           />
         </section>
         <div className="space-y-6">
-          <Docentes idCurso={idCurso} asignados={curso.docentes} />
+          <DocenteDelCurso idCurso={idCurso} asignados={curso.docentes} />
           <Prerrequisitos idCurso={idCurso} actuales={curso.prerrequisitos.map((p) => p.idCurso)} />
           <MatricularEstudiantes
             idCurso={idCurso}
@@ -126,80 +127,71 @@ function CursoAdmin() {
   )
 }
 
-function Docentes({
+function DocenteDelCurso({
   idCurso,
   asignados,
 }: {
   idCurso: number
-  asignados: { idDocente: number; esResponsable: boolean }[]
+  asignados: Curso['docentes']
 }) {
   const { data: docentes } = useQuery(docentesQuery)
-  const asignar = useAsignarDocentes(idCurso)
-  const [sel, setSel] = useState(asignados)
-  useEffect(() => setSel(asignados), [asignados])
-  const toggle = (idDocente: number) =>
-    setSel((s) =>
-      s.some((d) => d.idDocente === idDocente)
-        ? s.filter((d) => d.idDocente !== idDocente)
-        : [...s, { idDocente, esResponsable: s.length === 0 }],
-    )
-  const responsable = (idDocente: number) =>
-    setSel((s) => s.map((d) => ({ ...d, esResponsable: d.idDocente === idDocente })))
-  const valido = sel.length > 0 && sel.filter((d) => d.esResponsable).length === 1
+  const asignar = useAsignarDocente(idCurso)
+  const actual = asignados.find((d) => d.esResponsable)?.idDocente ?? asignados[0]?.idDocente
+  const [sel, setSel] = useState(actual)
+  useEffect(() => setSel(actual), [actual])
+  // Cursos asignados cuando se permitían varios: se quedan así hasta que el admin elija.
+  const sobran = asignados.length > 1
+  const sinCambios = sel === actual && !sobran
 
   return (
     <section className="rounded-xl border border-white/12 bg-card p-5">
-      <h2 className="font-bold">Docentes</h2>
+      <h2 className="font-bold">Docente</h2>
       <p className="mt-1 text-xs text-white/50">
-        Marca a los que dictan y elige un solo responsable.
+        Cada curso tiene un solo docente. Si eliges a otro, reemplaza al actual, que deja de ver el
+        curso.
       </p>
+      {sobran && (
+        <Alert className="mt-3">
+          <span>
+            Este curso tiene {asignados.length} docentes:{' '}
+            {asignados.map((d) => d.nombreCompleto).join(', ')}. Elige quién se queda y guarda.
+          </span>
+        </Alert>
+      )}
       <ul className="mt-4 space-y-2">
-        {docentes?.map((d) => {
-          const s = sel.find((x) => x.idDocente === d.idDocente)
-          return (
-            <li
-              key={d.idDocente}
-              className="flex items-center gap-3 rounded-lg border border-white/10 px-3 py-2"
-            >
-              <Checkbox
-                checked={!!s}
-                onChange={() => toggle(d.idDocente)}
-                aria-label={`Asignar a ${d.nombreCompleto}`}
+        {docentes?.map((d) => (
+          <li key={d.idDocente}>
+            <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-white/10 px-3 py-2 hover:bg-white/[0.03]">
+              <input
+                type="radio"
+                name="docente"
+                className="size-4 shrink-0 accent-[#2ec5c7]"
+                checked={sel === d.idDocente}
+                onChange={() => setSel(d.idDocente)}
               />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{d.nombreCompleto}</p>
-                <p className="truncate text-xs text-white/45">{d.especialidad}</p>
-              </div>
-              {s && (
-                <label className="flex items-center gap-1.5 text-xs text-white/70">
-                  <input
-                    type="radio"
-                    name="responsable"
-                    className="size-3.5 accent-[#2ec5c7]"
-                    checked={s.esResponsable}
-                    onChange={() => responsable(d.idDocente)}
-                  />
-                  Responsable
-                </label>
-              )}
-            </li>
-          )
-        })}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">{d.nombreCompleto}</span>
+                <span className="block truncate text-xs text-white/45">{d.especialidad}</span>
+              </span>
+            </label>
+          </li>
+        ))}
       </ul>
       <Button
         className="mt-4 w-full"
-        disabled={!valido || asignar.isPending}
+        disabled={sel === undefined || sinCambios || asignar.isPending}
         onClick={() =>
+          sel !== undefined &&
           asignar.mutate(
-            { docentes: sel },
+            { idDocente: sel },
             {
-              onSuccess: () => toast.success('Docentes guardados'),
+              onSuccess: () => toast.success('Docente guardado'),
               onError: (e) => toast.error(mensajeDeError(e)),
             },
           )
         }
       >
-        Guardar docentes
+        Guardar docente
       </Button>
     </section>
   )

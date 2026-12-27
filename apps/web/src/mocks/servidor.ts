@@ -654,13 +654,12 @@ ruta('POST', '/cursos/:id/cancelar', ['ADMIN'], ({ params }) => {
   c.estado = 'CANCELADO'
   return aCurso(c)
 })
-ruta('PUT', '/cursos/:id/docentes', ['ADMIN'], ({ params, body }) => {
+ruta('PUT', '/cursos/:id/docente', ['ADMIN'], ({ params, body }) => {
   const c = cursoPorId(num(params.id))
-  const lista = body.docentes as { idDocente: number; esResponsable: boolean }[]
-  if (lista.filter((d) => d.esResponsable).length !== 1) {
-    throw new ErrorMock(409, 'DUPLICADO', 'Debe haber exactamente un docente responsable')
-  }
-  c.docentes = lista
+  const idDocente = Number(body.idDocente)
+  if (!db.docentes.some((d) => d.idDocente === idDocente))
+    throw new ErrorMock(422, 'REFERENCIA_INVALIDA', 'El docente no existe')
+  c.docentes = [{ idDocente, esResponsable: true }]
   return aCurso(c)
 })
 ruta('PUT', '/cursos/:id/prerrequisitos', ['ADMIN'], ({ params, body }) => {

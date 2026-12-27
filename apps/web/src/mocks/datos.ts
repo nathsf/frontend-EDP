@@ -365,10 +365,7 @@ export function crearDbInicial(): Db {
         estado: 'EN_CURSO',
         imagenUrl: null,
         prerrequisitos: [1],
-        docentes: [
-          { idDocente: 1, esResponsable: true },
-          { idDocente: 2, esResponsable: false },
-        ],
+        docentes: [{ idDocente: 1, esResponsable: true }],
       },
       {
         idCurso: 3,

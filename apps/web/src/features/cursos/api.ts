@@ -1,5 +1,5 @@
 import type {
-  AsignarDocentesInput,
+  AsignarDocenteInput,
   Curso,
   CursoCatalogo,
   CursoFormInput,
@@ -68,11 +68,11 @@ export function useCambiarEstadoCurso() {
     onSuccess: invalidar,
   })
 }
-export function useAsignarDocentes(idCurso: number) {
+export function useAsignarDocente(idCurso: number) {
   const invalidar = useInvalidarCursos()
   return useMutation({
-    mutationFn: (datos: AsignarDocentesInput) =>
-      http.put<Curso>(`/cursos/${idCurso}/docentes`, datos),
+    mutationFn: (datos: AsignarDocenteInput) =>
+      http.put<Curso>(`/cursos/${idCurso}/docente`, datos),
     onSuccess: invalidar,
   })
 }

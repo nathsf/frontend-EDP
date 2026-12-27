@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common'
-import type { AsignarDocentesInput, CursoFormInput, NivelCurso } from '@escuela/shared'
+import type { AsignarDocenteInput, CursoFormInput, NivelCurso } from '@escuela/shared'
 import { and, eq, inArray, like, ne, or } from 'drizzle-orm'
-import { duplicado, ErrorApi, reglaNegocio, validacion } from '../../common/errores'
+import { duplicado, ErrorApi, reglaNegocio } from '../../common/errores'
 import { DB, type Db } from '../../database/conexion'
 import { cancelarCurso, publicarCurso } from '../../database/procedimientos'
 import {
@@ -124,20 +124,23 @@ export class CursosService {
     return this.nucleo.aCurso(await this.nucleo.cursoPorId(idCurso))
   }
 
-  async asignarDocentes(idCurso: number, d: AsignarDocentesInput) {
+  /** Deja al docente como único del curso; quien estuviera asignado antes sale. */
+  async asignarDocente(idCurso: number, { idDocente }: AsignarDocenteInput) {
     await this.nucleo.cursoPorId(idCurso)
-    const ids = d.docentes.map((x) => x.idDocente)
-    if (new Set(ids).size !== ids.length) throw validacion('Hay docentes repetidos')
-    const existen = await this.db
+    const [existe] = await this.db
       .select({ id: docentes.idDocente })
       .from(docentes)
-      .where(inArray(docentes.idDocente, ids))
-    if (existen.length !== ids.length) {
-      throw new ErrorApi(422, 'REFERENCIA_INVALIDA', 'Algún docente no existe')
-    }
+      .where(eq(docentes.idDocente, idDocente))
+    if (!existe) throw new ErrorApi(422, 'REFERENCIA_INVALIDA', 'El docente no existe')
     await this.db.transaction(async (tx) => {
+      // Bloquea el curso para que dos asignaciones a la vez no dejen dos docentes.
+      await tx
+        .select({ id: cursos.idCurso })
+        .from(cursos)
+        .where(eq(cursos.idCurso, idCurso))
+        .for('update')
       await tx.delete(cursoDocentes).where(eq(cursoDocentes.idCurso, idCurso))
-      await tx.insert(cursoDocentes).values(d.docentes.map((x) => ({ idCurso, ...x })))
+      await tx.insert(cursoDocentes).values({ idCurso, idDocente, esResponsable: true })
     })
     return this.nucleo.aCurso(await this.nucleo.cursoPorId(idCurso))
   }

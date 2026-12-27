@@ -4,6 +4,7 @@
  *   DATABASE_URL_PRUEBAS=mysql://escuela:escuela@localhost:3306/escuela_digital_test pnpm test
  */
 import type { INestApplication } from '@nestjs/common'
+import { createConnection } from 'mysql2/promise'
 import request from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { crearAplicacion } from '../src/aplicacion'
@@ -235,7 +236,7 @@ describe.skipIf(!URL_PRUEBAS)('API /api/v1 (MySQL)', () => {
         cupoLleno: false,
         prerrequisitos: [{ codigo: 'BIM-1' }],
       })
-      expect(bim2.docentes).toHaveLength(2)
+      expect(bim2.docentes).toHaveLength(1)
       const asinc = await api('get', '/cursos?modalidad=ASINCRONO')
       expect(asinc.body.map((c: { codigo: string }) => c.codigo)).toEqual(['ACAD-2D'])
       expect((await api('get', '/cursos/codigo/MSP-OBRA')).status).toBe(404)
@@ -267,6 +268,32 @@ describe.skipIf(!URL_PRUEBAS)('API /api/v1 (MySQL)', () => {
       const r = await api('post', '/cursos/5/publicar', 'admin')
       expect(r.status).toBe(409)
       expect(r.body.mensaje).toContain('un docente responsable')
+    })
+
+    it('asigna un solo docente por curso y el nuevo reemplaza a los anteriores', async () => {
+      const ids = (r: { body: { docentes: { idDocente: number }[] } }) =>
+        r.body.docentes.map((d) => d.idDocente)
+      const asignar = (cuerpo: object, quien = 'admin') =>
+        api('put', '/cursos/4/docente', quien).send(cuerpo)
+
+      expect((await asignar({ idDocente: 1 }, 'docente')).status).toBe(403)
+      expect((await asignar({ docentes: [{ idDocente: 1 }, { idDocente: 2 }] })).status).toBe(422)
+      expect((await asignar({ idDocente: 999 })).body.codigo).toBe('REFERENCIA_INVALIDA')
+      expect(ids(await api('get', '/cursos/4', 'admin'))).toEqual([2])
+
+      // Curso de antes de la regla, con dos docentes: se conserva hasta que el admin elige.
+      const c = await createConnection(URL_PRUEBAS!)
+      await c.query('INSERT INTO curso_docentes VALUES (4, 1, FALSE)')
+      await c.end()
+      expect(ids(await api('get', '/cursos/4', 'admin'))).toEqual([1, 2])
+      const r = await asignar({ idDocente: 1 })
+      expect(r.status).toBe(200)
+      expect(r.body.docentes).toMatchObject([{ idDocente: 1, esResponsable: true }])
+
+      // A la vez: gana uno, nunca quedan los dos.
+      await Promise.all([asignar({ idDocente: 1 }), asignar({ idDocente: 2 })])
+      expect(ids(await api('get', '/cursos/4', 'admin'))).toHaveLength(1)
+      expect(ids(await asignar({ idDocente: 2 }))).toEqual([2])
     })
 
     it('evita ciclos de prerrequisitos', async () => {

@@ -72,7 +72,9 @@ function DetalleCurso() {
           <h1 className="mt-5 text-3xl leading-tight font-bold sm:text-4xl">{curso.nombre}</h1>
           <p className="mt-4 text-[17px] leading-relaxed text-white/80">{curso.descripcion}</p>
 
-          <h2 className="mt-10 text-lg font-bold">Docentes</h2>
+          <h2 className="mt-10 text-lg font-bold">
+            {curso.docentes.length > 1 ? 'Docentes' : 'Docente'}
+          </h2>
           <ul className="mt-3 grid gap-3 sm:grid-cols-2">
             {curso.docentes.map((d) => (
               <li
@@ -83,7 +85,7 @@ function DetalleCurso() {
                 <div className="min-w-0">
                   <p className="font-medium">{d.nombreCompleto}</p>
                   <p className="text-sm text-muted-foreground">{d.especialidad}</p>
-                  {d.esResponsable && (
+                  {curso.docentes.length > 1 && d.esResponsable && (
                     <p className="mt-1 text-xs text-primary">Docente responsable</p>
                   )}
                 </div>

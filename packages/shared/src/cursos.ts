@@ -31,6 +31,7 @@ export const cursoSchema = z.object({
   prerrequisitos: z.array(
     z.object({ idCurso: z.number().int(), codigo: z.string(), nombre: z.string() }),
   ),
+  /** Uno como máximo; solo los cursos asignados antes de esa regla pueden traer más. */
   docentes: z.array(docenteResumenSchema.extend({ esResponsable: z.boolean() })),
 })
 export type Curso = z.infer<typeof cursoSchema>
@@ -79,14 +80,9 @@ export const cursoFormSchema = z
   })
 export type CursoFormInput = z.infer<typeof cursoFormSchema>
 
-export const asignarDocentesSchema = z
-  .object({
-    docentes: z.array(z.object({ idDocente: z.number().int(), esResponsable: z.boolean() })).min(1),
-  })
-  .refine((v) => v.docentes.filter((d) => d.esResponsable).length === 1, {
-    message: 'Debe haber exactamente un docente responsable',
-  })
-export type AsignarDocentesInput = z.infer<typeof asignarDocentesSchema>
+/** Un curso lo dicta un solo docente: asignar otro reemplaza al anterior. */
+export const asignarDocenteSchema = z.object({ idDocente: z.number().int().positive() })
+export type AsignarDocenteInput = z.infer<typeof asignarDocenteSchema>
 
 // ---- Programas (módulos padre que agrupan cursos, p. ej. BIM 1 y BIM 2) ----
 
