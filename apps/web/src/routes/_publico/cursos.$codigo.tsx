@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Alert } from '@/components/ui/misc'
 import { useUsuario } from '@/features/auth/sesion'
 import { cursoPorCodigoQuery } from '@/features/cursos/api'
-import { cuposLibres } from '@/features/cursos/components/tarjeta-curso'
+import { useCupos } from '@/features/cursos/components/tarjeta-curso'
 import { misMatriculasQuery, useMatricularse } from '@/features/matriculas/api'
 import { mensajeDeError } from '@/lib/api-client'
 import { formatoFecha } from '@/lib/fechas'
@@ -28,7 +28,7 @@ function DetalleCurso() {
   const matricula = misMatriculas?.find((m) => m.idCurso === curso.idCurso)
   const matricular = useMatricularse()
   const navigate = useNavigate()
-  const libres = cuposLibres(curso)
+  const cupos = useCupos(curso)
   const abierto = curso.estado === 'PUBLICADO' || curso.estado === 'EN_CURSO'
   const responsable = curso.docentes.find((d) => d.esResponsable)
 
@@ -133,23 +133,25 @@ function DetalleCurso() {
             ))}
           </dl>
 
-          <div className="mt-5 rounded-xl border border-white/12 p-4">
-            <div className="flex items-baseline justify-between">
-              <span className="text-sm text-white/60">Cupos libres</span>
-              <span
-                className={
-                  libres === 0
-                    ? 'font-display text-2xl font-bold text-destructive'
-                    : 'font-display text-2xl font-bold text-primary'
-                }
-              >
-                {libres}
-              </span>
+          {cupos && (
+            <div className="mt-5 rounded-xl border border-white/12 p-4">
+              <div className="flex items-baseline justify-between">
+                <span className="text-sm text-white/60">Cupos libres</span>
+                <span
+                  className={
+                    curso.cupoLleno
+                      ? 'font-display text-2xl font-bold text-destructive'
+                      : 'font-display text-2xl font-bold text-primary'
+                  }
+                >
+                  {cupos.libres}
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-white/45">
+                {cupos.matriculados} de {cupos.capacidad} matriculados
+              </p>
             </div>
-            <p className="mt-1 text-xs text-white/45">
-              {curso.matriculasActivas} de {curso.capacidadMaxima} matriculados
-            </p>
-          </div>
+          )}
 
           <div className="mt-5 space-y-3">
             {matricula?.estado === 'ACTIVA' ? (
@@ -168,7 +170,7 @@ function DetalleCurso() {
                 className="h-11 w-full"
                 disabled={
                   !abierto ||
-                  libres === 0 ||
+                  curso.cupoLleno ||
                   matricular.isPending ||
                   matricula?.estado === 'FINALIZADA'
                 }
@@ -176,7 +178,7 @@ function DetalleCurso() {
               >
                 {matricula?.estado === 'FINALIZADA'
                   ? 'Ya llevaste este curso'
-                  : libres === 0
+                  : curso.cupoLleno
                     ? 'Sin cupos disponibles'
                     : matricular.isPending
                       ? 'Matriculando…'

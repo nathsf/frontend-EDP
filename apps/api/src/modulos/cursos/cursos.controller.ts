@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query } from 
 import {
   asignarDocentesSchema,
   cursoFormSchema,
+  cursoSegunRol,
   type AsignarDocentesInput,
   type CursoFormInput,
 } from '@escuela/shared'
@@ -21,28 +22,33 @@ export class CursosController {
     private readonly nucleo: NucleoService,
   ) {}
 
-  /** Catálogo público: solo cursos publicados o en curso. */
+  /**
+   * Catálogo público: solo cursos publicados o en curso. Las cifras de cupos se envían
+   * únicamente a docentes y admins (en estas rutas `usr` falta si no hay sesión).
+   */
   @Publico()
   @Get('cursos')
-  catalogo(
+  async catalogo(
+    @UsuarioActual() usr: UsuarioToken | undefined,
     @Query('buscar') buscar?: string,
     @Query('nivel') nivel?: string,
     @Query('modalidad') modalidad?: string,
     @Query('programa') programa?: string,
   ) {
-    return this.cursos.catalogo({ buscar, nivel, modalidad, programa })
+    const lista = await this.cursos.catalogo({ buscar, nivel, modalidad, programa })
+    return lista.map((c) => cursoSegunRol(c, usr?.roles))
   }
 
   @Publico()
   @Get('cursos/codigo/:codigo')
-  porCodigo(@Param('codigo') codigo: string) {
-    return this.cursos.porCodigo(codigo)
+  async porCodigo(@Param('codigo') codigo: string, @UsuarioActual() usr: UsuarioToken | undefined) {
+    return cursoSegunRol(await this.cursos.porCodigo(codigo), usr?.roles)
   }
 
   @Get('cursos/:id')
   async uno(@Param('id', IdPipe) id: number, @UsuarioActual() usr: UsuarioToken) {
     await this.nucleo.exigirAccesoCurso(usr, id)
-    return this.nucleo.aCurso(await this.nucleo.cursoPorId(id))
+    return cursoSegunRol(await this.nucleo.aCurso(await this.nucleo.cursoPorId(id)), usr.roles)
   }
 
   @Roles('ADMIN')

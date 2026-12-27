@@ -190,6 +190,7 @@ export class NucleoService {
     ])
     return filas.map((c) => {
       const prog = progs.find((p) => p.idPrograma === c.idPrograma)
+      const matriculasActivas = activas.find((a) => a.idCurso === c.idCurso)?.n ?? 0
       return {
         idCurso: c.idCurso,
         codigo: c.codigo,
@@ -205,7 +206,8 @@ export class NucleoService {
         estado: c.estado,
         imagenUrl: c.imagenUrl,
         programa: prog ? { idPrograma: prog.idPrograma, nombre: prog.nombre } : null,
-        matriculasActivas: activas.find((a) => a.idCurso === c.idCurso)?.n ?? 0,
+        matriculasActivas,
+        cupoLleno: matriculasActivas >= c.capacidadMaxima,
         prerrequisitos: prereqs
           .filter((p) => p.idCurso === c.idCurso)
           .map((p) => ({ idCurso: p.idRequisito, codigo: p.codigo, nombre: p.nombre })),

@@ -19,6 +19,7 @@ import {
   type Sesion,
   type Usuario,
   TRANSICIONES_MATRICULA,
+  cursoSegunRol,
   esDniValido,
   esRucValido,
   validarPuntajes,
@@ -98,11 +99,14 @@ function cursoPorId(idCurso: number) {
 }
 function aCurso(c: Db['cursos'][number]): Curso {
   const prog = c.idPrograma ? db.programas.find((p) => p.idPrograma === c.idPrograma) : undefined
+  const matriculasActivas = db.matriculas.filter(
+    (m) => m.idCurso === c.idCurso && m.estado === 'ACTIVA',
+  ).length
   return {
     ...c,
     programa: prog ? { idPrograma: prog.idPrograma, nombre: prog.nombre } : null,
-    matriculasActivas: db.matriculas.filter((m) => m.idCurso === c.idCurso && m.estado === 'ACTIVA')
-      .length,
+    matriculasActivas,
+    cupoLleno: matriculasActivas >= c.capacidadMaxima,
     prerrequisitos: c.prerrequisitos.map((id) => {
       const p = cursoPorId(id)
       return { idCurso: p.idCurso, codigo: p.codigo, nombre: p.nombre }
@@ -543,7 +547,8 @@ ruta('DELETE', '/programas/:id', ['ADMIN'], ({ params }) => {
 })
 
 // ---- catálogo público ----
-ruta('GET', '/cursos', undefined, ({ query }) => {
+// Las cifras de cupos solo se envían a docentes y admins.
+ruta('GET', '/cursos', undefined, ({ query, usuario }) => {
   const q = (query.get('buscar') ?? '').toLowerCase()
   const nivel = query.get('nivel')
   const modalidad = query.get('modalidad')
@@ -554,17 +559,17 @@ ruta('GET', '/cursos', undefined, ({ query }) => {
     .filter((c) => !programa || c.idPrograma === Number(programa))
     .filter((c) => !q || c.nombre.toLowerCase().includes(q) || c.codigo.toLowerCase().includes(q))
     .filter((c) => !nivel || c.nivel === nivel)
-    .map(aCurso)
+    .map((c) => cursoSegunRol(aCurso(c), usuario?.roles))
 })
-ruta('GET', '/cursos/codigo/:codigo', undefined, ({ params }) => {
+ruta('GET', '/cursos/codigo/:codigo', undefined, ({ params, usuario }) => {
   const c = db.cursos.find((x) => x.codigo === params.codigo && x.estado !== 'BORRADOR')
   if (!c) throw new ErrorMock(404, 'NO_ENCONTRADO', 'Curso no encontrado')
-  return aCurso(c)
+  return cursoSegunRol(aCurso(c), usuario?.roles)
 })
 ruta('GET', '/cursos/:id', 'auth', (ctx) => {
   const id = num(ctx.params.id)
   exigirAccesoCurso(yo(ctx), id)
-  return aCurso(cursoPorId(id))
+  return cursoSegunRol(aCurso(cursoPorId(id)), yo(ctx).roles)
 })
 
 // ---- admin: cursos ----
