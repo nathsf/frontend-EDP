@@ -4,6 +4,7 @@ import {
   type Pago,
   armarCronograma,
   hoyEnLima,
+  planAlMatricular,
   planificarCuotas,
   registrarPagoSchema,
   revisarPagoSchema,
@@ -37,7 +38,7 @@ const armar = (
   armarCronograma(
     {
       idCronograma: 1,
-      programa: { idPrograma: 1, nombre: 'BIM' },
+      concepto: { tipo: 'PROGRAMA', id: 1, nombre: 'BIM' },
       idEstudiante: 1,
       estudiante: 'Ana',
       cursosDeshabilitados: false,
@@ -50,7 +51,10 @@ const armar = (
 
 describe('planificarCuotas', () => {
   it('pone la matrícula primero y reparte el precio sin perder céntimos', () => {
-    const c = planificarCuotas({ montoMatricula: 50, precio: 100, numeroCuotas: 3 }, '2027-01-31')
+    const c = planificarCuotas(
+      { montoMatricula: 50, precio: 100, numeroCuotas: 3, frecuencia: 'MENSUAL' },
+      '2027-01-31',
+    )
     expect(c).toEqual([
       { numero: 0, monto: 50, fechaVencimiento: '2027-01-31' },
       { numero: 1, monto: 33.33, fechaVencimiento: '2027-02-28' },
@@ -59,11 +63,38 @@ describe('planificarCuotas', () => {
     ])
   })
   it('sin matrícula empieza en la cuota 1', () => {
-    const c = planificarCuotas({ montoMatricula: 0, precio: 90, numeroCuotas: 1 }, '2027-01-05')
+    const c = planificarCuotas(
+      { montoMatricula: 0, precio: 90, numeroCuotas: 1, frecuencia: 'MENSUAL' },
+      '2027-01-05',
+    )
     expect(c).toEqual([{ numero: 1, monto: 90, fechaVencimiento: '2027-01-05' }])
+  })
+  it('cada 15 días suma días, no meses', () => {
+    const c = planificarCuotas(
+      { montoMatricula: 0, precio: 90, numeroCuotas: 3, frecuencia: 'QUINCENAL' },
+      '2026-12-20',
+    )
+    expect(c.map((q) => q.fechaVencimiento)).toEqual(['2026-12-20', '2027-01-04', '2027-01-19'])
   })
   it('cruza el año', () => {
     expect(sumarMeses('2026-12-31', 2)).toBe('2027-02-28')
+  })
+})
+
+describe('planAlMatricular', () => {
+  const programa = { tipo: 'PROGRAMA' as const, id: 1 }
+  const curso = { tipo: 'CURSO' as const, id: 2 }
+  const de = { idCurso: 2, idPrograma: 1 }
+  it('prefiere el plan del curso y si no usa el del programa', () => {
+    expect(planAlMatricular(de, [programa, curso], [])).toEqual(curso)
+    expect(planAlMatricular(de, [programa], [])).toEqual(programa)
+    expect(planAlMatricular({ ...de, idPrograma: null }, [programa], [])).toBeUndefined()
+  })
+  it('no cobra a quien ya paga el curso o su programa', () => {
+    expect(planAlMatricular(de, [programa, curso], [programa])).toBeUndefined()
+    expect(planAlMatricular(de, [programa, curso], [curso])).toBeUndefined()
+    // Mismo número, otro tipo: no es lo mismo.
+    expect(planAlMatricular(de, [curso], [{ tipo: 'CURSO', id: 1 }])).toEqual(curso)
   })
 })
 

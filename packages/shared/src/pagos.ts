@@ -1,8 +1,10 @@
 import { z } from 'zod'
 import {
+  CONCEPTOS_PAGO,
   ESTADOS_CRONOGRAMA,
   ESTADOS_CUOTA,
   ESTADOS_PAGO,
+  FRECUENCIAS_PAGO,
   MEDIOS_PAGO,
   SITUACIONES_CRONOGRAMA,
   type EstadoCronograma,
@@ -11,8 +13,9 @@ import {
 } from './enums'
 
 /**
- * Cronograma de pagos de una especialidad (programa). El administrador define el plan
- * (matrícula, precio y número de cuotas) y genera el cronograma de cada estudiante.
+ * Cronograma de pagos de un programa completo o de un curso suelto. El administrador define el plan
+ * (matrícula, precio, número de cuotas y frecuencia) y el cronograma se genera solo al matricular
+ * al estudiante; a quien ya estaba matriculado se lo genera el administrador.
  * Los montos quedan congelados al generarlo: cambiar el plan no altera los ya creados.
  *
  * El estado de una cuota se calcula con sus pagos y la fecha de hoy en Lima, así una
@@ -25,23 +28,63 @@ const montoSchema = z
   .max(99_999.99, 'Monto demasiado alto')
   .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, 'Máximo 2 decimales')
 
-// ---- Plan de pagos de la especialidad ----
+// ---- Qué se cobra: un programa o un curso ----
 
-export const planPagoSchema = z.object({
-  idPrograma: z.number().int(),
+export const conceptoPagoSchema = z.object({
+  tipo: z.enum(CONCEPTOS_PAGO),
+  /** idPrograma o idCurso, según el tipo. */
+  id: z.number().int(),
+})
+export type ConceptoPago = z.infer<typeof conceptoPagoSchema>
+
+/** En la base cada plan y cronograma guarda uno solo de los dos ids. */
+export const conceptoDe = (fila: {
+  idPrograma?: number | null
+  idCurso?: number | null
+}): ConceptoPago =>
+  fila.idCurso ? { tipo: 'CURSO', id: fila.idCurso } : { tipo: 'PROGRAMA', id: fila.idPrograma! }
+
+export const mismoConcepto = (a: ConceptoPago, b: ConceptoPago) =>
+  a.tipo === b.tipo && a.id === b.id
+
+// ---- Plan de pagos ----
+
+export const planPagoSchema = conceptoPagoSchema.extend({
   montoMatricula: z.number(),
   precio: z.number(),
   numeroCuotas: z.number().int(),
+  frecuencia: z.enum(FRECUENCIAS_PAGO),
 })
 export type PlanPago = z.infer<typeof planPagoSchema>
 
+/** Plan con el que se le cobrará al estudiante si se matricula; null si no se genera ninguno. */
+export interface CobroMatricula {
+  plan: (PlanPago & { nombre: string }) | null
+}
+
+/**
+ * Qué se cobra al matricularse en un curso: el plan del curso si lo tiene; si no, el de su
+ * programa. Nada si ya paga cualquiera de los dos.
+ */
+export function planAlMatricular<P extends ConceptoPago>(
+  curso: { idCurso: number; idPrograma: number | null },
+  planes: P[],
+  vigentes: ConceptoPago[],
+): P | undefined {
+  const conceptos: ConceptoPago[] = [{ tipo: 'CURSO', id: curso.idCurso }]
+  if (curso.idPrograma) conceptos.push({ tipo: 'PROGRAMA', id: curso.idPrograma })
+  if (vigentes.some((v) => conceptos.some((c) => mismoConcepto(c, v)))) return undefined
+  return conceptos.map((c) => planes.find((p) => mismoConcepto(p, c))).find((p) => p)
+}
+
 export const planPagoFormSchema = z
   .object({
-    /** 0 = la especialidad no cobra matrícula aparte. */
+    /** 0 = no se cobra matrícula aparte. */
     montoMatricula: montoSchema.min(0, 'No puede ser negativo'),
-    /** Precio de la especialidad sin la matrícula; se reparte entre las cuotas. */
+    /** Precio del programa o curso sin la matrícula; se reparte entre las cuotas. */
     precio: montoSchema.positive('Debe ser mayor a 0'),
     numeroCuotas: z.number('Ingresa un número').int('Sin decimales').min(1, 'Mínimo 1').max(36),
+    frecuencia: z.enum(FRECUENCIAS_PAGO, 'Elige cada cuánto se paga'),
   })
   .refine((v) => v.precio * 100 >= v.numeroCuotas, {
     path: ['precio'],
@@ -93,7 +136,7 @@ export type Cuota = z.infer<typeof cuotaSchema>
 
 export const cronogramaSchema = z.object({
   idCronograma: z.number().int(),
-  programa: z.object({ idPrograma: z.number().int(), nombre: z.string() }),
+  concepto: conceptoPagoSchema.extend({ nombre: z.string() }),
   idEstudiante: z.number().int(),
   estudiante: z.string(),
   estado: z.enum(ESTADOS_CRONOGRAMA),
@@ -171,6 +214,9 @@ export function sumarMeses(fecha: string, meses: number): string {
   return new Date(Date.UTC(y, m - 1 + meses, Math.min(d, ultimo))).toISOString().slice(0, 10)
 }
 
+const sumarDias = (fecha: string, dias: number) =>
+  new Date(Date.parse(fecha) + dias * 86_400_000).toISOString().slice(0, 10)
+
 const diasEntre = (desde: string, hasta: string) =>
   Math.round((Date.parse(hasta) - Date.parse(desde)) / 86_400_000)
 
@@ -184,11 +230,11 @@ export interface CuotaPlanificada {
 }
 
 /**
- * Reparte el plan en vencimientos mensuales desde `primerVencimiento`: primero la matrícula
- * (si se cobra) y un mes después la cuota 1. La última cuota absorbe el redondeo.
+ * Reparte el plan en vencimientos cada 15 días o cada mes desde `primerVencimiento`: primero la
+ * matrícula (si se cobra) y un periodo después la cuota 1. La última cuota absorbe el redondeo.
  */
 export function planificarCuotas(
-  plan: Pick<PlanPago, 'montoMatricula' | 'precio' | 'numeroCuotas'>,
+  plan: Pick<PlanPago, 'montoMatricula' | 'precio' | 'numeroCuotas' | 'frecuencia'>,
   primerVencimiento: string,
 ): CuotaPlanificada[] {
   const precio = enCentimos(plan.precio)
@@ -203,7 +249,10 @@ export function planificarCuotas(
   return montos.map((c, i) => ({
     numero: c.numero,
     monto: c.centimos / 100,
-    fechaVencimiento: sumarMeses(primerVencimiento, i),
+    fechaVencimiento:
+      plan.frecuencia === 'QUINCENAL'
+        ? sumarDias(primerVencimiento, 15 * i)
+        : sumarMeses(primerVencimiento, i),
   }))
 }
 
@@ -226,7 +275,7 @@ export function armarCronograma(
   base: Pick<
     Cronograma,
     | 'idCronograma'
-    | 'programa'
+    | 'concepto'
     | 'idEstudiante'
     | 'estudiante'
     | 'fechaCreacion'

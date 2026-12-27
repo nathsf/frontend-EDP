@@ -1,4 +1,4 @@
-import type { Cronograma, Cuota } from '@escuela/shared'
+import { type Cronograma, type Cuota, etiqueta } from '@escuela/shared'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { WalletIcon } from 'lucide-react'
@@ -21,7 +21,7 @@ function MisPagos() {
     <>
       <PageHeader
         title="Mis pagos"
-        description="Cronograma de cada especialidad: qué pagaste, qué falta y cuándo vence."
+        description="Cronograma de cada programa o curso: qué pagaste, qué falta y cuándo vence."
       />
       {isPending ? (
         <Skeleton className="h-64" />
@@ -31,14 +31,19 @@ function MisPagos() {
         <EmptyState
           icon={WalletIcon}
           title="Aún no tienes un cronograma de pagos"
-          description="Aparecerá aquí cuando la escuela te inscriba en una especialidad."
+          description="Aparecerá aquí cuando la escuela te inscriba en un programa o curso."
         />
       ) : (
         <div className="space-y-10">
           {data.map((c) => (
             <section key={c.idCronograma}>
               <div className="mb-4 flex flex-wrap items-center gap-3">
-                <h2 className="text-lg font-bold">{c.programa.nombre}</h2>
+                <h2 className="text-lg font-bold">
+                  <span className="block text-xs font-normal text-white/55">
+                    {etiqueta(c.concepto.tipo)}
+                  </span>
+                  {c.concepto.nombre}
+                </h2>
                 <EstadoBadge estado={c.situacion} />
               </div>
               <div className="mb-4 empty:hidden">
@@ -67,7 +72,7 @@ function MisPagos() {
       {pagar && (
         <DialogPago
           cuota={pagar.cuota}
-          descripcion={pagar.cronograma.programa.nombre}
+          descripcion={pagar.cronograma.concepto.nombre}
           onClose={() => setPagar(null)}
         />
       )}

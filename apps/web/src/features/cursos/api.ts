@@ -144,6 +144,7 @@ export function useMatricularEstudiantes() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['matriculas'] })
       qc.invalidateQueries({ queryKey: ['cursos'] })
+      qc.invalidateQueries({ queryKey: ['pagos'] })
     },
   })
 }

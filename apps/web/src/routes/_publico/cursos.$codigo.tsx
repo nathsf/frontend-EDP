@@ -10,6 +10,8 @@ import { useUsuario } from '@/features/auth/sesion'
 import { cursoPorCodigoQuery } from '@/features/cursos/api'
 import { useCupos } from '@/features/cursos/components/tarjeta-curso'
 import { misMatriculasQuery, useMatricularse } from '@/features/matriculas/api'
+import { cobroQuery } from '@/features/pagos/api'
+import { resumenPlan } from '@/features/pagos/resumen-plan'
 import { mensajeDeError } from '@/lib/api-client'
 import { formatoFecha } from '@/lib/fechas'
 
@@ -28,6 +30,9 @@ function DetalleCurso() {
   const matricula = misMatriculas?.find((m) => m.idCurso === curso.idCurso)
   const matricular = useMatricularse()
   const navigate = useNavigate()
+  const puedeMatricularse =
+    esEstudiante && matricula?.estado !== 'ACTIVA' && matricula?.estado !== 'FINALIZADA'
+  const { data: cobro } = useQuery({ ...cobroQuery(curso.idCurso), enabled: puedeMatricularse })
   const cupos = useCupos(curso)
   const abierto = curso.estado === 'PUBLICADO' || curso.estado === 'EN_CURSO'
   const responsable = curso.docentes.find((d) => d.esResponsable)
@@ -149,6 +154,17 @@ function DetalleCurso() {
               </div>
               <p className="mt-1 text-xs text-white/45">
                 {cupos.matriculados} de {cupos.capacidad} matriculados
+              </p>
+            </div>
+          )}
+
+          {puedeMatricularse && abierto && cobro?.plan && (
+            <div className="mt-5 rounded-xl border border-white/12 p-4 text-sm">
+              <p className="font-medium">{resumenPlan(cobro.plan)}</p>
+              <p className="mt-1 text-xs text-white/60">
+                {cobro.plan.tipo === 'PROGRAMA' &&
+                  `Es el precio del programa ${cobro.plan.nombre}. `}
+                Al matricularte se genera tu cronograma, con el primer pago hoy.
               </p>
             </div>
           )}

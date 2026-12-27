@@ -1,0 +1,1 @@
+ALTER TABLE `planes_pago` ADD `frecuencia` enum('QUINCENAL','MENSUAL') DEFAULT 'MENSUAL' NOT NULL;

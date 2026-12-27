@@ -61,6 +61,13 @@ export type EstadoIntento = (typeof ESTADOS_INTENTO)[number]
 export const ESTADOS_CERTIFICADO = ['EMITIDO', 'ANULADO'] as const
 export type EstadoCertificado = (typeof ESTADOS_CERTIFICADO)[number]
 
+/** Lo que se cobra: un programa completo o un curso suelto. */
+export const CONCEPTOS_PAGO = ['PROGRAMA', 'CURSO'] as const
+
+/** Cada cuánto vence una cuota: cada 15 días o cada mes. */
+export const FRECUENCIAS_PAGO = ['QUINCENAL', 'MENSUAL'] as const
+export type FrecuenciaPago = (typeof FRECUENCIAS_PAGO)[number]
+
 export const MEDIOS_PAGO = [
   'YAPE',
   'PLIN',
@@ -163,6 +170,10 @@ export const ETIQUETAS: Record<string, string> = {
   MEET: 'Google Meet',
   TEAMS: 'Microsoft Teams',
   JITSI: 'Jitsi Meet',
+  PROGRAMA: 'Programa',
+  CURSO: 'Curso',
+  QUINCENAL: 'Cada 15 días',
+  MENSUAL: 'Cada mes',
   YAPE: 'Yape',
   PLIN: 'Plin',
   TRANSFERENCIA: 'Transferencia',

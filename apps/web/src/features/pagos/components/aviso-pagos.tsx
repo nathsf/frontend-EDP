@@ -9,17 +9,19 @@ import { misCronogramasQuery } from '../api'
 /** Días antes del vencimiento desde los que se avisa. */
 const AVISO_DIAS = 7
 
-/** Qué debe saber el estudiante de esta especialidad ahora mismo; null si no hay nada que avisar. */
+/** Qué debe saber el estudiante de este cronograma ahora mismo; null si no hay nada que avisar. */
 function mensajeDe(c: Cronograma): string | null {
   if (c.estado === 'ANULADO') return null
-  const nombre = c.programa.nombre
+  const { nombre } = c.concepto
+  const esCurso = c.concepto.tipo === 'CURSO'
+  const tusCursos = esCurso ? 'tu acceso al curso' : 'tus cursos'
   if (c.cursosDeshabilitados)
-    return `Tus cursos de ${nombre} están deshabilitados por pagos pendientes. Regulariza tu pago y comunícate con la escuela para volver a entrar.`
+    return `${esCurso ? `Tu curso ${nombre} está deshabilitado` : `Tus cursos de ${nombre} están deshabilitados`} por pagos pendientes. Regulariza tu pago y comunícate con la escuela para volver a entrar.`
   if (c.atrasado > 0) {
     const deuda = `Tienes ${formatoSoles(c.atrasado)} en cuotas vencidas de ${nombre}.`
     return c.diasAtraso <= DIAS_PLAZO_ATRASO
-      ? `${deuda} Si pasan ${DIAS_PLAZO_ATRASO} días desde el vencimiento sin que pagues, se deshabilitarán tus cursos.`
-      : `${deuda} Ya pasaron más de ${DIAS_PLAZO_ATRASO} días desde el vencimiento: paga cuanto antes para que no se deshabiliten tus cursos.`
+      ? `${deuda} Si pasan ${DIAS_PLAZO_ATRASO} días desde el vencimiento sin que pagues, ${esCurso ? 'se deshabilitará' : 'se deshabilitarán'} ${tusCursos}.`
+      : `${deuda} Ya pasaron más de ${DIAS_PLAZO_ATRASO} días desde el vencimiento: paga cuanto antes para que no ${esCurso ? 'se deshabilite' : 'se deshabiliten'} ${tusCursos}.`
   }
   if (c.proximoVencimiento && c.proximoVencimiento <= sumarDias(hoyEnLima(), AVISO_DIAS))
     return `Tu próxima cuota de ${nombre} vence el ${formatoDia(c.proximoVencimiento)}.`
@@ -45,7 +47,7 @@ export function AvisoCronograma({ c, conEnlace }: { c: Cronograma; conEnlace?: b
   )
 }
 
-/** Avisos de pago en el inicio del estudiante, uno por especialidad. */
+/** Avisos de pago en el inicio del estudiante, uno por programa o curso. */
 export function AvisoPagos() {
   const { data } = useQuery(misCronogramasQuery)
   const conAviso = data?.filter((c) => mensajeDe(c)) ?? []

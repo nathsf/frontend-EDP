@@ -16,11 +16,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { programasAdminQuery } from '@/features/cursos/api'
 import { cronogramasAdminQuery } from '@/features/pagos/api'
 import { resumenCuotas } from '@/features/pagos/components/cronograma'
 import { DialogCronograma } from '@/features/pagos/components/dialog-cronograma'
 import { DialogGenerar } from '@/features/pagos/components/dialog-generar'
+import { SelectConcepto, claveConcepto } from '@/features/pagos/components/select-concepto'
 import { mensajeDeError } from '@/lib/api-client'
 import { formatoSoles } from '@/lib/dinero'
 import { formatoDia } from '@/lib/fechas'
@@ -29,7 +29,11 @@ const FILTROS = ['POR_VERIFICAR', ...SITUACIONES_CRONOGRAMA, 'DESHABILITADOS'] a
 
 export const Route = createFileRoute('/admin/pagos')({
   validateSearch: z.object({
-    idPrograma: z.number().int().optional().catch(undefined),
+    concepto: z
+      .string()
+      .regex(/^(PROGRAMA|CURSO)-\d+$/)
+      .optional()
+      .catch(undefined),
     situacion: z.enum(FILTROS).optional().catch(undefined),
   }),
   component: Pagos,
@@ -39,7 +43,6 @@ function Pagos() {
   const filtros = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const { data, isPending, error } = useQuery(cronogramasAdminQuery)
-  const { data: programas } = useQuery(programasAdminQuery)
   const [buscar, setBuscar] = useState('')
   const [generar, setGenerar] = useState(false)
   const [abierto, setAbierto] = useState<number | null>(null)
@@ -55,7 +58,7 @@ function Pagos() {
   const q = buscar.trim().toLowerCase()
   const visibles = todos.filter(
     (c) =>
-      (!filtros.idPrograma || c.programa.idPrograma === filtros.idPrograma) &&
+      (!filtros.concepto || claveConcepto(c.concepto) === filtros.concepto) &&
       (!filtros.situacion ||
         (filtros.situacion === 'POR_VERIFICAR'
           ? enRevision(c) > 0
@@ -70,7 +73,7 @@ function Pagos() {
     <>
       <PageHeader
         title="Pagos"
-        description="Cronograma de cada estudiante por especialidad. El precio y las cuotas se definen en Programas."
+        description="Cronograma de cada estudiante por programa o por curso. Se genera solo al matricularlo, con el plan que se define en Programas o en la ficha del curso."
         actions={
           <Button onClick={() => setGenerar(true)}>
             <PlusIcon /> Generar cronograma
@@ -97,23 +100,13 @@ function Pagos() {
               value={buscar}
               onChange={(e) => setBuscar(e.target.value)}
             />
-            <NativeSelect
+            <SelectConcepto
               className="sm:w-72"
-              aria-label="Especialidad"
-              value={filtros.idPrograma ?? ''}
-              onChange={(e) =>
-                navigate({
-                  search: (s) => ({ ...s, idPrograma: Number(e.target.value) || undefined }),
-                })
-              }
-            >
-              <option value="">Todas las especialidades</option>
-              {programas?.map((p) => (
-                <option key={p.idPrograma} value={p.idPrograma}>
-                  {p.nombre}
-                </option>
-              ))}
-            </NativeSelect>
+              aria-label="Programa o curso"
+              vacio="Todos los programas y cursos"
+              value={filtros.concepto ?? ''}
+              onChange={(v) => navigate({ search: (s) => ({ ...s, concepto: v || undefined }) })}
+            />
             <NativeSelect
               className="sm:w-52"
               aria-label="Situación"
@@ -142,7 +135,7 @@ function Pagos() {
               description={
                 todos.length
                   ? undefined
-                  : 'Define el plan de pagos en Programas y genera el cronograma de tus estudiantes.'
+                  : 'Define el plan de pagos en Programas o en la ficha del curso: al matricular a un estudiante su cronograma se genera solo.'
               }
             />
           ) : (
@@ -161,7 +154,9 @@ function Pagos() {
                   <TableRow key={c.idCronograma}>
                     <TableCell>
                       <p className="font-medium">{c.estudiante}</p>
-                      <p className="text-xs text-muted-foreground">{c.programa.nombre}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {etiqueta(c.concepto.tipo)}: {c.concepto.nombre}
+                      </p>
                     </TableCell>
                     <TableCell>
                       <EstadoBadge estado={c.situacion} />
@@ -171,7 +166,11 @@ function Pagos() {
                         </p>
                       )}
                       {c.estado === 'VIGENTE' && c.cursosDeshabilitados && (
-                        <p className="mt-1 text-xs text-white/60">Cursos deshabilitados</p>
+                        <p className="mt-1 text-xs text-white/60">
+                          {c.concepto.tipo === 'CURSO'
+                            ? 'Curso deshabilitado'
+                            : 'Cursos deshabilitados'}
+                        </p>
                       )}
                       {enRevision(c) > 0 && (
                         <p className="mt-1 text-xs text-warning">{enRevision(c)} por verificar</p>
@@ -190,7 +189,7 @@ function Pagos() {
                     <TableCell className="text-right">
                       <Button
                         size="sm"
-                        aria-label={`Ver cronograma de ${c.estudiante}, ${c.programa.nombre}`}
+                        aria-label={`Ver cronograma de ${c.estudiante}, ${c.concepto.nombre}`}
                         onClick={() => setAbierto(c.idCronograma)}
                       >
                         Ver cronograma

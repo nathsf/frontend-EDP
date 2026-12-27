@@ -33,6 +33,7 @@ export function useMatricularse() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['matriculas'] })
       qc.invalidateQueries({ queryKey: ['cursos'] })
+      qc.invalidateQueries({ queryKey: ['pagos'] })
     },
   })
 }

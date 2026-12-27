@@ -1,8 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common'
 import {
   armarCronograma,
+  conceptoDe,
   exigeOperacion,
+  hoyEnLima,
+  planAlMatricular,
   planificarCuotas,
+  type CobroMatricula,
+  type ConceptoPago,
   type Cronograma,
   type GenerarCronogramasInput,
   type PlanPago,
@@ -15,11 +20,26 @@ import type { UsuarioToken } from '../../common/decoradores'
 import { duplicado, noEncontrado, reglaNegocio } from '../../common/errores'
 import { iso } from '../../common/fechas'
 import { DB, type Db, type Tx } from '../../database/conexion'
-import { cronogramasPago, cuotas, pagos, planesPago, programas } from '../../database/schema'
+import {
+  cronogramasPago,
+  cuotas,
+  cursos,
+  estudiantes,
+  pagos,
+  planesPago,
+  programas,
+} from '../../database/schema'
 import { NucleoService } from '../../nucleo/nucleo.service'
 
+/** Columnas de planes_pago y cronogramas_pago que identifican lo que se cobra. */
+const columnas = ({ tipo, id }: ConceptoPago) =>
+  tipo === 'CURSO' ? { idCurso: id } : { idPrograma: id }
+
+const planDe = ({ tipo, id }: ConceptoPago) =>
+  eq(tipo === 'CURSO' ? planesPago.idCurso : planesPago.idPrograma, id)
+
 /**
- * Plan de pagos por especialidad, cronograma de cada estudiante y verificación de pagos.
+ * Plan de pagos por programa o por curso, cronograma de cada estudiante y verificación de pagos.
  * Todo cambio sobre un cronograma lo bloquea primero (SELECT … FOR UPDATE), así dos
  * pagos o revisiones simultáneas de la misma cuota no se pisan.
  */
@@ -30,68 +50,168 @@ export class PagosService {
     private readonly nucleo: NucleoService,
   ) {}
 
-  // ---------- Plan de la especialidad ----------
+  // ---------- Planes ----------
 
-  planes(): Promise<PlanPago[]> {
-    return this.db.select().from(planesPago).orderBy(planesPago.idPrograma)
+  async planes(db: Db | Tx = this.db): Promise<PlanPago[]> {
+    const filas = await db.select().from(planesPago).orderBy(planesPago.idPlan)
+    return filas.map(({ idPlan: _p, idPrograma, idCurso, ...plan }) => ({
+      ...conceptoDe({ idPrograma, idCurso }),
+      ...plan,
+    }))
   }
 
-  async guardarPlan(idPrograma: number, d: PlanPagoFormInput): Promise<PlanPago> {
-    const [p] = await this.db
-      .select({ id: programas.idPrograma })
-      .from(programas)
-      .where(eq(programas.idPrograma, idPrograma))
-    if (!p) throw noEncontrado('Especialidad no encontrada')
+  async guardarPlan(concepto: ConceptoPago, d: PlanPagoFormInput): Promise<PlanPago> {
+    const [existe] =
+      concepto.tipo === 'CURSO'
+        ? await this.db
+            .select({ id: cursos.idCurso })
+            .from(cursos)
+            .where(eq(cursos.idCurso, concepto.id))
+        : await this.db
+            .select({ id: programas.idPrograma })
+            .from(programas)
+            .where(eq(programas.idPrograma, concepto.id))
+    if (!existe) {
+      throw noEncontrado(
+        concepto.tipo === 'CURSO' ? 'Curso no encontrado' : 'Programa no encontrado',
+      )
+    }
     await this.db
       .insert(planesPago)
-      .values({ idPrograma, ...d })
+      .values({ ...columnas(concepto), ...d })
       .onDuplicateKeyUpdate({ set: d })
-    return { idPrograma, ...d }
+    return { ...concepto, ...d }
   }
 
   // ---------- Cronogramas ----------
 
-  async generar(idPrograma: number, d: GenerarCronogramasInput) {
+  /** Lo usa el administrador con quienes ya estaban matriculados; los demás lo reciben solos. */
+  async generar(concepto: ConceptoPago, d: GenerarCronogramasInput) {
+    const esCurso = concepto.tipo === 'CURSO'
     const nombres = await this.nucleo.nombresEstudiantes(d.idsEstudiantes)
     return this.db.transaction(async (tx) => {
-      // Bloquear el plan pone en fila a quien genere cronogramas del mismo programa.
-      const [plan] = await tx
-        .select()
-        .from(planesPago)
-        .where(eq(planesPago.idPrograma, idPrograma))
-        .for('update')
-      if (!plan) throw reglaNegocio('Primero define el plan de pagos de la especialidad')
-      const planificadas = planificarCuotas(plan, d.primerVencimiento)
-      const previos = await tx
-        .select({ id: cronogramasPago.idEstudiante })
-        .from(cronogramasPago)
-        .where(
-          and(eq(cronogramasPago.idPrograma, idPrograma), eq(cronogramasPago.estado, 'VIGENTE')),
-        )
-      const conCronograma = new Set(previos.map((p) => p.id))
+      await this.bloquearEstudiantes(tx, [...nombres.keys()])
+      const [plan] = await tx.select().from(planesPago).where(planDe(concepto))
+      if (!plan) {
+        throw reglaNegocio(`Primero define el plan de pagos del ${esCurso ? 'curso' : 'programa'}`)
+      }
+      const conCronograma = await this.estudiantesVigentes(tx, concepto)
+      let conPrograma = new Set<number>()
+      if (esCurso) {
+        const [curso] = await tx
+          .select({ estado: cursos.estado, idPrograma: cursos.idPrograma })
+          .from(cursos)
+          .where(eq(cursos.idCurso, concepto.id))
+        if (curso!.estado === 'CANCELADO') throw reglaNegocio('El curso está cancelado')
+        if (curso!.idPrograma) {
+          conPrograma = await this.estudiantesVigentes(tx, {
+            tipo: 'PROGRAMA',
+            id: curso!.idPrograma,
+          })
+        }
+      }
       const resultados = []
       for (const idEstudiante of new Set(d.idsEstudiantes)) {
         const estudiante = nombres.get(idEstudiante) ?? '—'
         const falla = !nombres.has(idEstudiante)
           ? 'Estudiante no encontrado'
           : conCronograma.has(idEstudiante)
-            ? 'Ya tiene un cronograma vigente en esta especialidad'
-            : null
+            ? `Ya tiene un cronograma vigente en este ${esCurso ? 'curso' : 'programa'}`
+            : conPrograma.has(idEstudiante)
+              ? 'Ya paga el programa que incluye este curso'
+              : null
         if (falla) {
           resultados.push({ idEstudiante, estudiante, ok: false, mensaje: falla })
           continue
         }
-        const [nuevo] = await tx
-          .insert(cronogramasPago)
-          .values({ idPrograma, idEstudiante })
-          .$returningId()
-        await tx
-          .insert(cuotas)
-          .values(planificadas.map((c) => ({ ...c, idCronograma: nuevo!.idCronograma })))
+        await this.crear(tx, concepto, plan, idEstudiante, d.primerVencimiento)
         resultados.push({ idEstudiante, estudiante, ok: true, mensaje: 'Cronograma generado' })
       }
       return resultados
     })
+  }
+
+  /** Plan con el que se le cobraría al estudiante si se matricula hoy en el curso. */
+  async cobroAlMatricular(
+    idEstudiante: number,
+    idCurso: number,
+    db: Db | Tx = this.db,
+  ): Promise<CobroMatricula> {
+    const [curso] = await db
+      .select({
+        idCurso: cursos.idCurso,
+        nombre: cursos.nombre,
+        idPrograma: cursos.idPrograma,
+        programa: programas.nombre,
+      })
+      .from(cursos)
+      .leftJoin(programas, eq(programas.idPrograma, cursos.idPrograma))
+      .where(eq(cursos.idCurso, idCurso))
+    if (!curso) throw noEncontrado('Curso no encontrado')
+    const [planes, vigentes] = await Promise.all([
+      this.planes(db),
+      db
+        .select({ idPrograma: cronogramasPago.idPrograma, idCurso: cronogramasPago.idCurso })
+        .from(cronogramasPago)
+        .where(
+          and(
+            eq(cronogramasPago.idEstudiante, idEstudiante),
+            eq(cronogramasPago.estado, 'VIGENTE'),
+          ),
+        ),
+    ])
+    const plan = planAlMatricular(curso, planes, vigentes.map(conceptoDe))
+    if (!plan) return { plan: null }
+    return { plan: { ...plan, nombre: plan.tipo === 'CURSO' ? curso.nombre : curso.programa! } }
+  }
+
+  async cobroPropio(usr: UsuarioToken, idCurso: number) {
+    const est = await this.nucleo.exigirEstudiante(usr.idUsuario)
+    return this.cobroAlMatricular(est.idEstudiante, idCurso)
+  }
+
+  /**
+   * Crea el cronograma de quien se acaba de matricular, con el primer pago hoy. Va en la misma
+   * transacción que la matrícula y después de `bloquearEstudiantes`. Devuelve si creó uno.
+   */
+  async generarAlMatricular(tx: Tx, idEstudiante: number, idCurso: number): Promise<boolean> {
+    const { plan } = await this.cobroAlMatricular(idEstudiante, idCurso, tx)
+    if (!plan) return false
+    await this.crear(tx, plan, plan, idEstudiante, hoyEnLima())
+    return true
+  }
+
+  /**
+   * Pone en fila todo lo que crea cronogramas de un mismo estudiante. Debe ser lo primero de la
+   * transacción: así se ven los cronogramas de quien tenía el bloqueo.
+   */
+  async bloquearEstudiantes(tx: Tx, ids: number[]) {
+    if (!ids.length) return
+    await tx
+      .select({ id: estudiantes.idEstudiante })
+      .from(estudiantes)
+      .where(inArray(estudiantes.idEstudiante, ids))
+      .orderBy(estudiantes.idEstudiante)
+      .for('update')
+  }
+
+  private async crear(
+    tx: Tx,
+    concepto: ConceptoPago,
+    plan: PlanPagoFormInput,
+    idEstudiante: number,
+    primerVencimiento: string,
+  ) {
+    const [nuevo] = await tx
+      .insert(cronogramasPago)
+      .values({ ...columnas(concepto), idEstudiante })
+      .$returningId()
+    await tx.insert(cuotas).values(
+      planificarCuotas(plan, primerVencimiento).map((c) => ({
+        ...c,
+        idCronograma: nuevo!.idCronograma,
+      })),
+    )
   }
 
   listar() {
@@ -288,6 +408,20 @@ export class PagosService {
     return c
   }
 
+  /** Estudiantes con un cronograma vigente de ese programa o curso. */
+  private async estudiantesVigentes(tx: Tx, { tipo, id }: ConceptoPago) {
+    const filas = await tx
+      .select({ id: cronogramasPago.idEstudiante })
+      .from(cronogramasPago)
+      .where(
+        and(
+          eq(tipo === 'CURSO' ? cronogramasPago.idCurso : cronogramasPago.idPrograma, id),
+          eq(cronogramasPago.estado, 'VIGENTE'),
+        ),
+      )
+    return new Set(filas.map((f) => f.id))
+  }
+
   private async uno(idCronograma: number): Promise<Cronograma> {
     const [c] = await this.armar(eq(cronogramasPago.idCronograma, idCronograma))
     if (!c) throw noEncontrado('Cronograma no encontrado')
@@ -296,9 +430,10 @@ export class PagosService {
 
   private async armar(filtro?: SQL): Promise<Cronograma[]> {
     const filas = await this.db
-      .select({ c: cronogramasPago, programa: programas.nombre })
+      .select({ c: cronogramasPago, programa: programas.nombre, curso: cursos.nombre })
       .from(cronogramasPago)
-      .innerJoin(programas, eq(programas.idPrograma, cronogramasPago.idPrograma))
+      .leftJoin(programas, eq(programas.idPrograma, cronogramasPago.idPrograma))
+      .leftJoin(cursos, eq(cursos.idCurso, cronogramasPago.idCurso))
       .where(filtro)
       .orderBy(desc(cronogramasPago.idCronograma))
     if (!filas.length) return []
@@ -324,11 +459,11 @@ export class PagosService {
         .innerJoin(cuotas, eq(cuotas.idCuota, pagos.idCuota))
         .where(inArray(cuotas.idCronograma, ids)),
     ])
-    return filas.map(({ c, programa }) =>
+    return filas.map(({ c, programa, curso }) =>
       armarCronograma(
         {
           idCronograma: c.idCronograma,
-          programa: { idPrograma: c.idPrograma, nombre: programa },
+          concepto: { ...conceptoDe(c), nombre: curso ?? programa ?? '—' },
           idEstudiante: c.idEstudiante,
           estudiante: nombres.get(c.idEstudiante) ?? '—',
           estado: c.estado,

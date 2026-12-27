@@ -1,4 +1,4 @@
-import { type Cronograma, type Cuota, type Pago, nombreCuota } from '@escuela/shared'
+import { type Cronograma, type Cuota, type Pago, etiqueta, nombreCuota } from '@escuela/shared'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { EstadoBadge } from '@/components/estado-badge'
@@ -28,6 +28,7 @@ type Accion =
 
 /** Detalle del cronograma de un estudiante con las acciones del administrador. */
 export function DialogCronograma({ c, onClose }: { c: Cronograma; onClose: () => void }) {
+  const esCurso = c.concepto.tipo === 'CURSO'
   const [accion, setAccion] = useState<Accion | null>(null)
   const revisar = useRevisarPago()
   const acceso = useCambiarAcceso()
@@ -41,12 +42,18 @@ export function DialogCronograma({ c, onClose }: { c: Cronograma; onClose: () =>
             <DialogTitle className="flex flex-wrap items-center gap-3 pr-6">
               {c.estudiante} <EstadoBadge estado={c.situacion} />
             </DialogTitle>
-            <DialogDescription>{c.programa.nombre}</DialogDescription>
+            <DialogDescription>
+              {etiqueta(c.concepto.tipo)}: {c.concepto.nombre}
+            </DialogDescription>
           </DialogHeader>
           {c.cursosDeshabilitados && c.estado === 'VIGENTE' && (
             <Alert variant={c.atrasado > 0 ? 'destructive' : 'default'}>
-              Los cursos de esta especialidad están deshabilitados para el estudiante.
-              {c.atrasado === 0 && ' Ya no tiene cuotas vencidas: puedes habilitarlos.'}
+              {esCurso
+                ? 'Este curso está deshabilitado'
+                : 'Los cursos de este programa están deshabilitados'}{' '}
+              para el estudiante.
+              {c.atrasado === 0 &&
+                ` Ya no tiene cuotas vencidas: puedes ${esCurso ? 'habilitarlo' : 'habilitarlos'}.`}
             </Alert>
           )}
           <ResumenCronograma c={c} />
@@ -120,17 +127,18 @@ export function DialogCronograma({ c, onClose }: { c: Cronograma; onClose: () =>
                     acceso.mutate(
                       { idCronograma: c.idCronograma, cursosDeshabilitados: false },
                       {
-                        onSuccess: () => toast.success('Cursos habilitados'),
+                        onSuccess: () =>
+                          toast.success(esCurso ? 'Curso habilitado' : 'Cursos habilitados'),
                         onError: (e) => toast.error(mensajeDeError(e)),
                       },
                     )
                   }
                 >
-                  Habilitar cursos
+                  {esCurso ? 'Habilitar curso' : 'Habilitar cursos'}
                 </Button>
               ) : (
                 <Button variant="outline" onClick={() => setAccion({ tipo: 'deshabilitar' })}>
-                  Deshabilitar cursos
+                  {esCurso ? 'Deshabilitar curso' : 'Deshabilitar cursos'}
                 </Button>
               )}
               <Button variant="destructive" onClick={() => setAccion({ tipo: 'anular' })}>
@@ -144,7 +152,7 @@ export function DialogCronograma({ c, onClose }: { c: Cronograma; onClose: () =>
         <DialogPago
           esAdmin
           cuota={accion.cuota}
-          descripcion={`${c.estudiante}, ${c.programa.nombre}`}
+          descripcion={`${c.estudiante}, ${c.concepto.nombre}`}
           onClose={cerrar}
         />
       )}
@@ -245,15 +253,17 @@ function DialogAnular({ c, onClose }: { c: Cronograma; onClose: () => void }) {
 }
 
 function DialogDeshabilitar({ c, onClose }: { c: Cronograma; onClose: () => void }) {
+  const esCurso = c.concepto.tipo === 'CURSO'
   const acceso = useCambiarAcceso()
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Deshabilitar cursos</DialogTitle>
+          <DialogTitle>{esCurso ? 'Deshabilitar curso' : 'Deshabilitar cursos'}</DialogTitle>
           <DialogDescription>
-            {c.estudiante} no podrá entrar a los cursos de {c.programa.nombre} ni a sus clases y
-            evaluaciones hasta que los vuelvas a habilitar. Conserva su matrícula, avance y notas.
+            {c.estudiante} no podrá entrar {esCurso ? 'al curso' : 'a los cursos de'}{' '}
+            {c.concepto.nombre} ni a sus clases y evaluaciones hasta que {esCurso ? 'lo' : 'los'}{' '}
+            vuelvas a habilitar. Conserva su matrícula, avance y notas.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -268,7 +278,7 @@ function DialogDeshabilitar({ c, onClose }: { c: Cronograma; onClose: () => void
                 { idCronograma: c.idCronograma, cursosDeshabilitados: true },
                 {
                   onSuccess: () => {
-                    toast.success('Cursos deshabilitados')
+                    toast.success(esCurso ? 'Curso deshabilitado' : 'Cursos deshabilitados')
                     onClose()
                   },
                   onError: (e) => toast.error(mensajeDeError(e)),
@@ -276,7 +286,7 @@ function DialogDeshabilitar({ c, onClose }: { c: Cronograma; onClose: () => void
               )
             }
           >
-            Deshabilitar cursos
+            {esCurso ? 'Deshabilitar curso' : 'Deshabilitar cursos'}
           </Button>
         </DialogFooter>
       </DialogContent>

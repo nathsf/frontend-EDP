@@ -1,4 +1,6 @@
 import type {
+  CobroMatricula,
+  ConceptoPago,
   Cronograma,
   GenerarCronogramasInput,
   PlanPago,
@@ -22,12 +24,22 @@ export const misCronogramasQuery = queryOptions({
   queryKey: ['pagos', 'cronogramas', 'mios'],
   queryFn: () => http.get<Cronograma[]>('/mis-cronogramas'),
 })
+/** Lo que se le cobrará al estudiante si se matricula en el curso. */
+export const cobroQuery = (idCurso: number) =>
+  queryOptions({
+    queryKey: ['pagos', 'cobro', idCurso],
+    queryFn: () => http.get<CobroMatricula>(`/cursos/${idCurso}/cobro`),
+  })
 export const comprobanteQuery = (idPago: number) =>
   queryOptions({
     queryKey: ['pagos', 'comprobante', idPago],
     queryFn: () => http.get<{ url: string }>(`/pagos/${idPago}/comprobante`),
     staleTime: Infinity,
   })
+
+/** Los planes y cronogramas cuelgan del programa o del curso que se cobra. */
+const rutaDe = ({ tipo, id }: ConceptoPago) =>
+  tipo === 'CURSO' ? `/cursos/${id}` : `/programas/${id}`
 
 /** Toda acción de pagos refresca planes y cronogramas. */
 function useAccion<V, R>(mutationFn: (v: V) => Promise<R>) {
@@ -39,17 +51,18 @@ function useAccion<V, R>(mutationFn: (v: V) => Promise<R>) {
       qc.invalidateQueries({ queryKey: ['matriculas'] })
       qc.invalidateQueries({ queryKey: ['pagos', 'cronogramas'] })
       qc.invalidateQueries({ queryKey: ['pagos', 'planes'] })
+      qc.invalidateQueries({ queryKey: ['pagos', 'cobro'] })
     },
   })
 }
 
 export const useGuardarPlan = () =>
-  useAccion(({ idPrograma, ...d }: PlanPagoFormInput & { idPrograma: number }) =>
-    http.put<PlanPago>(`/programas/${idPrograma}/plan-pago`, d),
+  useAccion(({ concepto, ...d }: PlanPagoFormInput & { concepto: ConceptoPago }) =>
+    http.put<PlanPago>(`${rutaDe(concepto)}/plan-pago`, d),
   )
 export const useGenerarCronogramas = () =>
-  useAccion(({ idPrograma, ...d }: GenerarCronogramasInput & { idPrograma: number }) =>
-    http.post<ResultadoMatriculaMasiva[]>(`/programas/${idPrograma}/cronogramas`, d),
+  useAccion(({ concepto, ...d }: GenerarCronogramasInput & { concepto: ConceptoPago }) =>
+    http.post<ResultadoMatriculaMasiva[]>(`${rutaDe(concepto)}/cronogramas`, d),
   )
 export const useRegistrarPago = () =>
   useAccion(({ idCuota, ...d }: RegistrarPagoInput & { idCuota: number }) =>

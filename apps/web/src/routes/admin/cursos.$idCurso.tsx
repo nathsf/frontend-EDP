@@ -20,6 +20,7 @@ import {
 import { PanelAnuncios } from '@/features/anuncios/components/panel-anuncios'
 import { FormCurso } from '@/features/cursos/components/form-curso'
 import { MatricularEstudiantes } from '@/features/cursos/components/selector-estudiantes'
+import { PlanPagos } from '@/features/pagos/components/plan-pagos'
 import { mensajeDeError } from '@/lib/api-client'
 
 export const Route = createFileRoute('/admin/cursos/$idCurso')({
@@ -109,6 +110,13 @@ function CursoAdmin() {
           />
         </section>
         <div className="space-y-6">
+          <section className="rounded-xl border border-white/12 bg-card p-5">
+            <PlanPagos concepto={{ tipo: 'CURSO', id: idCurso, nombre: curso.nombre }} />
+            <p className="mt-3 text-xs text-white/50">
+              Al matricular a alguien se le generan sus cuotas con este plan. Si no lo defines, se
+              usa el del programa.
+            </p>
+          </section>
           <Docentes idCurso={idCurso} asignados={curso.docentes} />
           <Prerrequisitos idCurso={idCurso} actuales={curso.prerrequisitos.map((p) => p.idCurso)} />
           <MatricularEstudiantes

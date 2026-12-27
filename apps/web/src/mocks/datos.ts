@@ -8,7 +8,7 @@ import {
   type EstadoCronograma,
   type EstadoPago,
   type MedioPago,
-  type PlanPago,
+  type PlanPagoFormInput,
 } from '@escuela/shared'
 import type {
   EstadoAsistencia,
@@ -206,10 +206,12 @@ export interface Db {
     fechaExpiracion: string | null
     imagenUrl: string | null
   }[]
-  planesPago: PlanPago[]
+  planesPago: (PlanPagoFormInput & { idPrograma: number | null; idCurso: number | null })[]
   cronogramas: {
     idCronograma: number
-    idPrograma: number
+    /** Uno de los dos: se cobra un programa o un curso. */
+    idPrograma: number | null
+    idCurso: number | null
     idEstudiante: number
     estado: EstadoCronograma
     cursosDeshabilitados: boolean
@@ -467,8 +469,30 @@ export function crearDbInicial(): Db {
       },
     ],
     planesPago: [
-      { idPrograma: 1, montoMatricula: 100, precio: 1200, numeroCuotas: 4 },
-      { idPrograma: 2, montoMatricula: 80, precio: 600, numeroCuotas: 3 },
+      {
+        idPrograma: 1,
+        idCurso: null,
+        montoMatricula: 100,
+        precio: 1200,
+        numeroCuotas: 4,
+        frecuencia: 'MENSUAL',
+      },
+      {
+        idPrograma: 2,
+        idCurso: null,
+        montoMatricula: 80,
+        precio: 600,
+        numeroCuotas: 3,
+        frecuencia: 'MENSUAL',
+      },
+      {
+        idPrograma: null,
+        idCurso: 3,
+        montoMatricula: 0,
+        precio: 240,
+        numeroCuotas: 2,
+        frecuencia: 'MENSUAL',
+      },
     ],
     cronogramas: [],
     cuotas: [],
@@ -862,10 +886,11 @@ export function crearDbInicial(): Db {
   })
 
   // Un caso de cada situación: al día, atrasado, con pago por verificar y pagado por completo.
-  cronograma(db, 1, 1, 1, -55, [0, 0])
-  cronograma(db, 2, 1, 4, -70, [0, 6])
-  cronograma(db, 3, 2, 2, -28, [0], { medio: 'YAPE', numeroOperacion: '08841527' })
-  cronograma(db, 4, 2, 3, -100, [0, 0, 0, 0])
+  cronograma(db, 1, delPrograma(1), 1, -55, [0, 0])
+  cronograma(db, 2, delPrograma(1), 4, -70, [0, 6])
+  cronograma(db, 3, delPrograma(2), 2, -28, [0], { medio: 'YAPE', numeroOperacion: '08841527' })
+  cronograma(db, 4, delPrograma(2), 3, -100, [0, 0, 0, 0])
+  cronograma(db, 5, { idPrograma: null, idCurso: 3 }, 2, -28, [0])
 
   return db
 }
@@ -949,6 +974,8 @@ function ses(
   }
 }
 
+const delPrograma = (idPrograma: number) => ({ idPrograma, idCurso: null })
+
 /**
  * Cronograma de ejemplo cuyo primer vencimiento fue hace `-dias`. `pagadas` trae, por cada cuota
  * pagada, los días de atraso con que se pagó; `porVerificar` informa el pago de la siguiente.
@@ -956,16 +983,18 @@ function ses(
 function cronograma(
   db: Db,
   idCronograma: number,
-  idPrograma: number,
+  concepto: Pick<Db['planesPago'][number], 'idPrograma' | 'idCurso'>,
   idEstudiante: number,
   dias: number,
   pagadas: number[],
   porVerificar?: { medio: MedioPago; numeroOperacion: string },
 ) {
-  const plan = db.planesPago.find((p) => p.idPrograma === idPrograma)!
+  const plan = db.planesPago.find(
+    (p) => p.idPrograma === concepto.idPrograma && p.idCurso === concepto.idCurso,
+  )!
   db.cronogramas.push({
     idCronograma,
-    idPrograma,
+    ...concepto,
     idEstudiante,
     estado: 'VIGENTE',
     cursosDeshabilitados: false,

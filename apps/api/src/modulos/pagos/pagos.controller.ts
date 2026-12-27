@@ -30,21 +30,47 @@ export class PagosController {
 
   @Roles('ADMIN')
   @Put('programas/:id/plan-pago')
-  guardarPlan(
+  guardarPlanPrograma(
     @Param('id', IdPipe) id: number,
     @Body(cuerpo(planPagoFormSchema)) d: PlanPagoFormInput,
   ) {
-    return this.pagos.guardarPlan(id, d)
+    return this.pagos.guardarPlan({ tipo: 'PROGRAMA', id }, d)
   }
 
   /** Genera el cronograma de varios estudiantes; devuelve el resultado de cada uno. */
   @Roles('ADMIN')
   @Post('programas/:id/cronogramas')
-  generar(
+  generarPrograma(
     @Param('id', IdPipe) id: number,
     @Body(cuerpo(generarCronogramasSchema)) d: GenerarCronogramasInput,
   ) {
-    return this.pagos.generar(id, d)
+    return this.pagos.generar({ tipo: 'PROGRAMA', id }, d)
+  }
+
+  @Roles('ADMIN')
+  @Put('cursos/:id/plan-pago')
+  guardarPlanCurso(
+    @Param('id', IdPipe) id: number,
+    @Body(cuerpo(planPagoFormSchema)) d: PlanPagoFormInput,
+  ) {
+    return this.pagos.guardarPlan({ tipo: 'CURSO', id }, d)
+  }
+
+  /** Genera el cronograma de varios estudiantes; devuelve el resultado de cada uno. */
+  @Roles('ADMIN')
+  @Post('cursos/:id/cronogramas')
+  generarCurso(
+    @Param('id', IdPipe) id: number,
+    @Body(cuerpo(generarCronogramasSchema)) d: GenerarCronogramasInput,
+  ) {
+    return this.pagos.generar({ tipo: 'CURSO', id }, d)
+  }
+
+  /** Lo que se le cobrará al estudiante si se matricula en el curso. */
+  @Roles('ESTUDIANTE')
+  @Get('cursos/:id/cobro')
+  cobro(@Param('id', IdPipe) id: number, @UsuarioActual() usr: UsuarioToken) {
+    return this.pagos.cobroPropio(usr, id)
   }
 
   @Roles('ADMIN')
@@ -66,7 +92,7 @@ export class PagosController {
     return this.pagos.anular(id)
   }
 
-  /** Deshabilita o habilita a mano los cursos de la especialidad para ese estudiante. */
+  /** Deshabilita o habilita a mano el curso, o todos los del programa, para ese estudiante. */
   @Roles('ADMIN')
   @Patch('cronogramas/:id/acceso')
   acceso(@Param('id', IdPipe) id: number, @Body(cuerpo(accesoCursosSchema)) d: AccesoCursosInput) {
