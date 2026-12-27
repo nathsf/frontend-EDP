@@ -14,6 +14,7 @@ pnpm --filter @escuela/api db:generate --name <cambio>   # después de editar sc
 - `0003_cronograma_pagos.sql`: plan de pagos por programa, cronogramas por estudiante, cuotas y pagos.
 - `0004_acceso_cursos_pago.sql`: marca para deshabilitar a mano los cursos de un programa por pagos pendientes.
 - `0005_pagos_por_curso.sql`: los planes y cronogramas de pago pueden ser de un programa o de un curso.
+- `0006_frecuencia_pagos.sql`: frecuencia de las cuotas del plan (cada 15 días o cada mes).
 
 Las reglas de cupo, prerrequisitos, estados, resultado de la matrícula e intentos están en procedimientos almacenados. La emisión y anulación de certificados y la calificación las hace el API, dentro de la misma transacción.
 

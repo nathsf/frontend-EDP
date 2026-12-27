@@ -3,7 +3,10 @@ import {
   armarCronograma,
   conceptoDe,
   exigeOperacion,
+  hoyEnLima,
+  planAlMatricular,
   planificarCuotas,
+  type CobroMatricula,
   type ConceptoPago,
   type Cronograma,
   type GenerarCronogramasInput,
@@ -21,6 +24,7 @@ import {
   cronogramasPago,
   cuotas,
   cursos,
+  estudiantes,
   pagos,
   planesPago,
   programas,
@@ -30,6 +34,9 @@ import { NucleoService } from '../../nucleo/nucleo.service'
 /** Columnas de planes_pago y cronogramas_pago que identifican lo que se cobra. */
 const columnas = ({ tipo, id }: ConceptoPago) =>
   tipo === 'CURSO' ? { idCurso: id } : { idPrograma: id }
+
+const planDe = ({ tipo, id }: ConceptoPago) =>
+  eq(tipo === 'CURSO' ? planesPago.idCurso : planesPago.idPrograma, id)
 
 /**
  * Plan de pagos por programa o por curso, cronograma de cada estudiante y verificación de pagos.
@@ -45,8 +52,8 @@ export class PagosService {
 
   // ---------- Planes ----------
 
-  async planes(): Promise<PlanPago[]> {
-    const filas = await this.db.select().from(planesPago).orderBy(planesPago.idPlan)
+  async planes(db: Db | Tx = this.db): Promise<PlanPago[]> {
+    const filas = await db.select().from(planesPago).orderBy(planesPago.idPlan)
     return filas.map(({ idPlan: _p, idPrograma, idCurso, ...plan }) => ({
       ...conceptoDe({ idPrograma, idCurso }),
       ...plan,
@@ -78,16 +85,13 @@ export class PagosService {
 
   // ---------- Cronogramas ----------
 
+  /** Lo usa el administrador con quienes ya estaban matriculados; los demás lo reciben solos. */
   async generar(concepto: ConceptoPago, d: GenerarCronogramasInput) {
     const esCurso = concepto.tipo === 'CURSO'
     const nombres = await this.nucleo.nombresEstudiantes(d.idsEstudiantes)
     return this.db.transaction(async (tx) => {
-      // Bloquear el plan pone en fila a quien genere cronogramas del mismo programa o curso.
-      const [plan] = await tx
-        .select()
-        .from(planesPago)
-        .where(eq(esCurso ? planesPago.idCurso : planesPago.idPrograma, concepto.id))
-        .for('update')
+      await this.bloquearEstudiantes(tx, [...nombres.keys()])
+      const [plan] = await tx.select().from(planesPago).where(planDe(concepto))
       if (!plan) {
         throw reglaNegocio(`Primero define el plan de pagos del ${esCurso ? 'curso' : 'programa'}`)
       }
@@ -106,7 +110,6 @@ export class PagosService {
           })
         }
       }
-      const planificadas = planificarCuotas(plan, d.primerVencimiento)
       const resultados = []
       for (const idEstudiante of new Set(d.idsEstudiantes)) {
         const estudiante = nombres.get(idEstudiante) ?? '—'
@@ -121,17 +124,94 @@ export class PagosService {
           resultados.push({ idEstudiante, estudiante, ok: false, mensaje: falla })
           continue
         }
-        const [nuevo] = await tx
-          .insert(cronogramasPago)
-          .values({ ...columnas(concepto), idEstudiante })
-          .$returningId()
-        await tx
-          .insert(cuotas)
-          .values(planificadas.map((c) => ({ ...c, idCronograma: nuevo!.idCronograma })))
+        await this.crear(tx, concepto, plan, idEstudiante, d.primerVencimiento)
         resultados.push({ idEstudiante, estudiante, ok: true, mensaje: 'Cronograma generado' })
       }
       return resultados
     })
+  }
+
+  /** Plan con el que se le cobraría al estudiante si se matricula hoy en el curso. */
+  async cobroAlMatricular(
+    idEstudiante: number,
+    idCurso: number,
+    db: Db | Tx = this.db,
+  ): Promise<CobroMatricula> {
+    const [curso] = await db
+      .select({
+        idCurso: cursos.idCurso,
+        nombre: cursos.nombre,
+        idPrograma: cursos.idPrograma,
+        programa: programas.nombre,
+      })
+      .from(cursos)
+      .leftJoin(programas, eq(programas.idPrograma, cursos.idPrograma))
+      .where(eq(cursos.idCurso, idCurso))
+    if (!curso) throw noEncontrado('Curso no encontrado')
+    const [planes, vigentes] = await Promise.all([
+      this.planes(db),
+      db
+        .select({ idPrograma: cronogramasPago.idPrograma, idCurso: cronogramasPago.idCurso })
+        .from(cronogramasPago)
+        .where(
+          and(
+            eq(cronogramasPago.idEstudiante, idEstudiante),
+            eq(cronogramasPago.estado, 'VIGENTE'),
+          ),
+        ),
+    ])
+    const plan = planAlMatricular(curso, planes, vigentes.map(conceptoDe))
+    if (!plan) return { plan: null }
+    return { plan: { ...plan, nombre: plan.tipo === 'CURSO' ? curso.nombre : curso.programa! } }
+  }
+
+  async cobroPropio(usr: UsuarioToken, idCurso: number) {
+    const est = await this.nucleo.exigirEstudiante(usr.idUsuario)
+    return this.cobroAlMatricular(est.idEstudiante, idCurso)
+  }
+
+  /**
+   * Crea el cronograma de quien se acaba de matricular, con el primer pago hoy. Va en la misma
+   * transacción que la matrícula y después de `bloquearEstudiantes`. Devuelve si creó uno.
+   */
+  async generarAlMatricular(tx: Tx, idEstudiante: number, idCurso: number): Promise<boolean> {
+    const { plan } = await this.cobroAlMatricular(idEstudiante, idCurso, tx)
+    if (!plan) return false
+    await this.crear(tx, plan, plan, idEstudiante, hoyEnLima())
+    return true
+  }
+
+  /**
+   * Pone en fila todo lo que crea cronogramas de un mismo estudiante. Debe ser lo primero de la
+   * transacción: así se ven los cronogramas de quien tenía el bloqueo.
+   */
+  async bloquearEstudiantes(tx: Tx, ids: number[]) {
+    if (!ids.length) return
+    await tx
+      .select({ id: estudiantes.idEstudiante })
+      .from(estudiantes)
+      .where(inArray(estudiantes.idEstudiante, ids))
+      .orderBy(estudiantes.idEstudiante)
+      .for('update')
+  }
+
+  private async crear(
+    tx: Tx,
+    concepto: ConceptoPago,
+    plan: PlanPagoFormInput,
+    idEstudiante: number,
+    primerVencimiento: string,
+  ) {
+    const [nuevo] = await tx
+      .insert(cronogramasPago)
+      .values({ ...columnas(concepto), idEstudiante })
+      .$returningId()
+    await tx.insert(cuotas).values(
+      planificarCuotas(plan, primerVencimiento).map((c) => ({
+        ...c,
+        idCronograma: nuevo!.idCronograma,
+      })),
+    )
   }
 
   listar() {

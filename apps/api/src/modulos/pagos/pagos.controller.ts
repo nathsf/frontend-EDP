@@ -66,6 +66,13 @@ export class PagosController {
     return this.pagos.generar({ tipo: 'CURSO', id }, d)
   }
 
+  /** Lo que se le cobrará al estudiante si se matricula en el curso. */
+  @Roles('ESTUDIANTE')
+  @Get('cursos/:id/cobro')
+  cobro(@Param('id', IdPipe) id: number, @UsuarioActual() usr: UsuarioToken) {
+    return this.pagos.cobroPropio(usr, id)
+  }
+
   @Roles('ADMIN')
   @Get('cronogramas')
   listar() {

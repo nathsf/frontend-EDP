@@ -13,6 +13,7 @@ import {
   ESTADOS_INTENTO,
   ESTADOS_MATRICULA,
   ESTADOS_PAGO,
+  FRECUENCIAS_PAGO,
   ESTADOS_SESION,
   ESTADOS_USUARIO,
   MEDIOS_PAGO,
@@ -509,6 +510,7 @@ export const planesPago = mysqlTable(
     montoMatricula: monto('monto_matricula').notNull(),
     precio: monto('precio').notNull(),
     numeroCuotas: smallint('numero_cuotas', { unsigned: true }).notNull(),
+    frecuencia: mysqlEnum('frecuencia', FRECUENCIAS_PAGO).notNull().default('MENSUAL'),
   },
   (t) => [
     uniqueIndex('uq_plan_programa').on(t.idPrograma),
@@ -519,7 +521,7 @@ export const planesPago = mysqlTable(
   ],
 )
 
-/** A lo más uno VIGENTE por estudiante y programa o curso: lo asegura el API bloqueando el plan. */
+/** A lo más uno VIGENTE por estudiante y programa o curso: lo asegura el API bloqueando al estudiante. */
 export const cronogramasPago = mysqlTable(
   'cronogramas_pago',
   {

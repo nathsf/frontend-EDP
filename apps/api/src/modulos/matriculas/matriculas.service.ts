@@ -13,6 +13,7 @@ import { lecciones, matriculas, modulos, progresoLecciones } from '../../databas
 import { NucleoService } from '../../nucleo/nucleo.service'
 import { VerificacionesService } from '../../nucleo/verificaciones.service'
 import { CertificadosService } from '../certificados/certificados.service'
+import { PagosService } from '../pagos/pagos.service'
 
 @Injectable()
 export class MatriculasService {
@@ -21,15 +22,23 @@ export class MatriculasService {
     private readonly nucleo: NucleoService,
     private readonly verificaciones: VerificacionesService,
     private readonly certificados: CertificadosService,
+    private readonly pagos: PagosService,
   ) {}
 
   async autoMatricula(usr: UsuarioToken, idCurso: number) {
     const est = await this.nucleo.exigirEstudiante(usr.idUsuario)
     await this.nucleo.exigirCursoHabilitado(est.idEstudiante, idCurso)
-    const id = await this.db.transaction((tx) =>
-      matricularEstudiante(tx, { idEstudiante: est.idEstudiante, idCurso, porAdmin: false }),
-    )
+    const { id } = await this.matricular(est.idEstudiante, idCurso, false)
     return this.nucleo.aMatricula(await this.nucleo.matriculaPorId(id))
+  }
+
+  /** Matrícula y cronograma de pagos van juntos: si uno falla, no queda ninguno. */
+  private matricular(idEstudiante: number, idCurso: number, porAdmin: boolean) {
+    return this.db.transaction(async (tx) => {
+      await this.pagos.bloquearEstudiantes(tx, [idEstudiante])
+      const id = await matricularEstudiante(tx, { idEstudiante, idCurso, porAdmin })
+      return { id, conCronograma: await this.pagos.generarAlMatricular(tx, idEstudiante, idCurso) }
+    })
   }
 
   /** El admin matricula estudiantes existentes; cupo y prerrequisitos siguen valiendo. */
@@ -44,10 +53,9 @@ export class MatriculasService {
       const estudiante = nombres.get(idEstudiante) ?? '—'
       try {
         if (!nombres.has(idEstudiante)) throw noEncontrado('Estudiante no encontrado')
-        await this.db.transaction((tx) =>
-          matricularEstudiante(tx, { idEstudiante, idCurso, porAdmin: true }),
-        )
-        resultados.push({ idEstudiante, estudiante, ok: true, mensaje: 'Matriculado' })
+        const { conCronograma } = await this.matricular(idEstudiante, idCurso, true)
+        const mensaje = conCronograma ? 'Matriculado, con cronograma de pagos' : 'Matriculado'
+        resultados.push({ idEstudiante, estudiante, ok: true, mensaje })
       } catch (e) {
         const mensaje = e instanceof ErrorApi ? e.message : 'No se pudo matricular'
         resultados.push({ idEstudiante, estudiante, ok: false, mensaje })

@@ -1,4 +1,5 @@
 import type {
+  CobroMatricula,
   ConceptoPago,
   Cronograma,
   GenerarCronogramasInput,
@@ -23,6 +24,12 @@ export const misCronogramasQuery = queryOptions({
   queryKey: ['pagos', 'cronogramas', 'mios'],
   queryFn: () => http.get<Cronograma[]>('/mis-cronogramas'),
 })
+/** Lo que se le cobrará al estudiante si se matricula en el curso. */
+export const cobroQuery = (idCurso: number) =>
+  queryOptions({
+    queryKey: ['pagos', 'cobro', idCurso],
+    queryFn: () => http.get<CobroMatricula>(`/cursos/${idCurso}/cobro`),
+  })
 export const comprobanteQuery = (idPago: number) =>
   queryOptions({
     queryKey: ['pagos', 'comprobante', idPago],
@@ -44,6 +51,7 @@ function useAccion<V, R>(mutationFn: (v: V) => Promise<R>) {
       qc.invalidateQueries({ queryKey: ['matriculas'] })
       qc.invalidateQueries({ queryKey: ['pagos', 'cronogramas'] })
       qc.invalidateQueries({ queryKey: ['pagos', 'planes'] })
+      qc.invalidateQueries({ queryKey: ['pagos', 'cobro'] })
     },
   })
 }

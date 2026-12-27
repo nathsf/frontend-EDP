@@ -95,7 +95,7 @@ describe.skipIf(!URL_PRUEBAS)('pagos de programas y cursos (MySQL)', () => {
   })
 
   it('genera cuotas mensuales, no repite y congela los montos', async () => {
-    const plan = { montoMatricula: 0, precio: 100, numeroCuotas: 3 }
+    const plan = { montoMatricula: 0, precio: 100, numeroCuotas: 3, frecuencia: 'MENSUAL' }
     expect((await api('put', '/programas/3/plan-pago', 'ana').send(plan)).status).toBe(403)
     expect((await api('put', '/programas/3/plan-pago', 'admin').send(plan)).status).toBe(200)
     // Dos administradores a la vez: solo uno crea el cronograma.
@@ -261,7 +261,7 @@ describe.skipIf(!URL_PRUEBAS)('pagos de programas y cursos (MySQL)', () => {
         idsEstudiantes,
         primerVencimiento: HOY,
       })
-    const plan = { montoMatricula: 20, precio: 300, numeroCuotas: 2 }
+    const plan = { montoMatricula: 20, precio: 300, numeroCuotas: 2, frecuencia: 'QUINCENAL' }
     expect((await generar(2, [2])).body.mensaje).toMatch(/plan de pagos del curso/)
     expect((await api('put', '/cursos/2/plan-pago', 'ana').send(plan)).status).toBe(403)
     expect((await api('put', '/cursos/999/plan-pago', 'admin').send(plan)).status).toBe(404)
@@ -270,7 +270,14 @@ describe.skipIf(!URL_PRUEBAS)('pagos de programas y cursos (MySQL)', () => {
     expect((await api('put', '/cursos/2/plan-pago', 'admin').send(plan)).status).toBe(200)
     const planes = (await api('get', '/admin/planes-pago', 'admin')).body
     expect(planes.filter((p: ConceptoPago) => p.id === 2)).toEqual([
-      { tipo: 'PROGRAMA', id: 2, montoMatricula: 80, precio: 600, numeroCuotas: 3 },
+      {
+        tipo: 'PROGRAMA',
+        id: 2,
+        montoMatricula: 80,
+        precio: 600,
+        numeroCuotas: 3,
+        frecuencia: 'MENSUAL',
+      },
       { tipo: 'CURSO', id: 2, ...plan },
     ])
 
@@ -303,5 +310,72 @@ describe.skipIf(!URL_PRUEBAS)('pagos de programas y cursos (MySQL)', () => {
     expect((await api('get', '/cursos/3/evaluaciones', 'jorge')).status).toBe(403)
     await cambiar(3, false)
     expect((await api('get', '/cursos/3/evaluaciones', 'jorge')).status).toBe(200)
+  })
+
+  it('al matricular se genera solo el cronograma, sin repetirlo', async () => {
+    // María (3) paga el programa 2 completo: el curso 4 no le genera nada. Ana (1) no lo paga.
+    const matricular = (idCurso: number, idsEstudiantes: number[]) =>
+      api('post', `/cursos/${idCurso}/matriculas`, 'admin').send({ idsEstudiantes })
+    const r = await matricular(4, [3, 1])
+    expect(r.body.map((x: { mensaje: string }) => x.mensaje)).toEqual([
+      'Matriculado',
+      'Matriculado, con cronograma de pagos',
+    ])
+    const programa = await cronogramaDe(1, 2)
+    expect(programa.cuotas.map((q) => q.fechaVencimiento)).toEqual(
+      [0, 1, 2, 3].map((i) => sumarMeses(HOY, i)),
+    )
+
+    // Diego: el plan propio del curso 4 gana al del programa; cada 15 días y con aviso previo.
+    const plan = { montoMatricula: 0, precio: 100, numeroCuotas: 2, frecuencia: 'QUINCENAL' }
+    await api('put', '/cursos/4/plan-pago', 'admin').send(plan)
+    expect((await api('get', '/cursos/4/cobro', 'ana')).body).toEqual({ plan: null })
+    expect((await api('get', '/cursos/4/cobro', 'diego')).body.plan).toMatchObject({
+      tipo: 'CURSO',
+      ...plan,
+    })
+    // Doble clic: una matrícula y un cronograma.
+    const dobles = await Promise.all(
+      [1, 2].map(() => api('post', '/matriculas', 'diego').send({ idCurso: 4 })),
+    )
+    expect(dobles.map((x) => x.status).sort()).toEqual([201, 409])
+    const deDiego = (await api('get', '/mis-cronogramas', 'diego')).body.filter((c: Cronograma) =>
+      mismoConcepto(c.concepto, { tipo: 'CURSO', id: 4 }),
+    ) as Cronograma[]
+    expect(deDiego).toHaveLength(1)
+    const en15 = new Date(Date.parse(HOY) + 15 * 86_400_000).toISOString().slice(0, 10)
+    expect(deDiego[0]!.cuotas.map((q) => q.fechaVencimiento)).toEqual([HOY, en15])
+  })
+
+  it('matricular en dos cursos del mismo programa a la vez genera un solo cronograma', async () => {
+    // Jorge: se anula el del programa 2 para volver a cobrarlo. Los cursos 4 y 5 son de ese programa.
+    const previo = await cronogramaDe(2, 2)
+    const pago = previo.cuotas.flatMap((q) => q.pagos).find((p) => p.estado === 'POR_VERIFICAR')!
+    await api('post', `/pagos/${pago.idPago}/revisar`, 'admin').send({ aprobado: true })
+    await api('post', `/cronogramas/${previo.idCronograma}/anular`, 'admin')
+    // Un curso nuevo del programa 2, sin plan propio ni prerrequisitos.
+    await api('put', '/cursos/5/prerrequisitos', 'admin').send({ idsCursos: [] })
+    const nuevo = await api('post', '/cursos', 'admin').send({
+      codigo: 'PRG-2',
+      nombre: 'Curso del programa 2',
+      nivel: 'BASICO',
+      modalidad: 'SINCRONO',
+      duracionHoras: 10,
+      capacidadMaxima: 10,
+      notaAprobatoria: 11,
+      fechaInicio: HOY,
+      fechaFin: sumarMeses(HOY, 2),
+      idPrograma: 2,
+    })
+    expect(nuevo.status, JSON.stringify(nuevo.body)).toBe(201)
+    const rs = await Promise.all(
+      [5, nuevo.body.idCurso].map((id) =>
+        api('post', `/cursos/${id}/matriculas`, 'admin').send({ idsEstudiantes: [2] }),
+      ),
+    )
+    expect(rs.map((x) => x.body[0].mensaje).sort()).toEqual([
+      'Matriculado',
+      'Matriculado, con cronograma de pagos',
+    ])
   })
 })

@@ -113,8 +113,8 @@ function CursoAdmin() {
           <section className="rounded-xl border border-white/12 bg-card p-5">
             <PlanPagos concepto={{ tipo: 'CURSO', id: idCurso, nombre: curso.nombre }} />
             <p className="mt-3 text-xs text-white/50">
-              Para quien paga solo este curso. Si paga el programa completo, usa el plan del
-              programa.
+              Al matricular a alguien se le generan sus cuotas con este plan. Si no lo defines, se
+              usa el del programa.
             </p>
           </section>
           <Docentes idCurso={idCurso} asignados={curso.docentes} />

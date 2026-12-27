@@ -2,6 +2,8 @@ import {
   type ConceptoPago,
   type PlanPago,
   type PlanPagoFormInput,
+  FRECUENCIAS_PAGO,
+  etiqueta,
   mismoConcepto,
   planPagoFormSchema,
 } from '@escuela/shared'
@@ -19,11 +21,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
+import { Input, NativeSelect } from '@/components/ui/input'
 import { Field } from '@/components/ui/misc'
 import { mensajeDeError } from '@/lib/api-client'
-import { formatoSoles } from '@/lib/dinero'
 import { planesPagoQuery, useGuardarPlan } from '../api'
+import { resumenPlan } from '../resumen-plan'
 
 type Concepto = ConceptoPago & { nombre: string }
 
@@ -37,11 +39,7 @@ export function PlanPagos({ concepto }: { concepto: Concepto }) {
       <div className="flex items-center justify-between gap-3 text-sm">
         <div>
           <h3 className="font-medium">Plan de pagos</h3>
-          <p className="text-xs text-white/55">
-            {plan
-              ? `${formatoSoles(plan.precio)} en ${plan.numeroCuotas} ${plan.numeroCuotas === 1 ? 'cuota' : 'cuotas'}${plan.montoMatricula ? ` + matrícula ${formatoSoles(plan.montoMatricula)}` : ''}`
-              : 'Sin definir'}
-          </p>
+          <p className="text-xs text-white/55">{plan ? resumenPlan(plan) : 'Sin definir'}</p>
         </div>
         <Button
           size="sm"
@@ -74,6 +72,7 @@ function DialogPlan({
       montoMatricula: plan?.montoMatricula ?? 0,
       precio: plan?.precio,
       numeroCuotas: plan?.numeroCuotas ?? 3,
+      frecuencia: plan?.frecuencia ?? 'MENSUAL',
     },
   })
   const { errors } = form.formState
@@ -83,8 +82,8 @@ function DialogPlan({
         <DialogHeader>
           <DialogTitle>Plan de pagos</DialogTitle>
           <DialogDescription>
-            {concepto.nombre}. Los cambios valen para los cronogramas nuevos; los ya generados
-            conservan sus montos.
+            {concepto.nombre}. Al matricular a un estudiante sus cuotas se generan solas con este
+            plan. Los cronogramas ya generados no cambian.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -117,12 +116,7 @@ function DialogPlan({
               {...form.register('precio', { valueAsNumber: true })}
             />
           </Field>
-          <Field
-            label="Número de cuotas"
-            htmlFor="pl-cuotas"
-            hint="Una por mes"
-            error={errors.numeroCuotas?.message}
-          >
+          <Field label="Número de cuotas" htmlFor="pl-cuotas" error={errors.numeroCuotas?.message}>
             <Input
               id="pl-cuotas"
               type="number"
@@ -130,6 +124,15 @@ function DialogPlan({
               max={36}
               {...form.register('numeroCuotas', { valueAsNumber: true })}
             />
+          </Field>
+          <Field label="Se paga" htmlFor="pl-frecuencia" error={errors.frecuencia?.message}>
+            <NativeSelect id="pl-frecuencia" {...form.register('frecuencia')}>
+              {FRECUENCIAS_PAGO.map((f) => (
+                <option key={f} value={f}>
+                  {etiqueta(f)}
+                </option>
+              ))}
+            </NativeSelect>
           </Field>
           <Field
             label="Matrícula (S/)"

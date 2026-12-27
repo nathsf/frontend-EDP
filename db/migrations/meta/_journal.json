@@ -43,6 +43,13 @@
       "when": 1798339809358,
       "tag": "0005_pagos_por_curso",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1798340883420,
+      "tag": "0006_frecuencia_pagos",
+      "breakpoints": true
     }
   ]
 }

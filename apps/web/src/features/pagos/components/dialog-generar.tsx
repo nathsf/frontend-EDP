@@ -1,4 +1,4 @@
-import { hoyEnLima, nombreCuota, planificarCuotas } from '@escuela/shared'
+import { etiqueta, hoyEnLima, nombreCuota, planificarCuotas } from '@escuela/shared'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -73,7 +73,8 @@ export function DialogGenerar({ onClose }: { onClose: () => void }) {
         <DialogHeader>
           <DialogTitle>Generar cronograma</DialogTitle>
           <DialogDescription>
-            Crea las cuotas de cada estudiante según el plan del programa o del curso.
+            Para estudiantes que ya estaban matriculados. A los nuevos se les genera solo al
+            matricularlos.
           </DialogDescription>
         </DialogHeader>
         <form className="grid gap-4 sm:grid-cols-2" onSubmit={enviar}>
@@ -88,7 +89,11 @@ export function DialogGenerar({ onClose }: { onClose: () => void }) {
               }}
             />
           </Field>
-          <Field label="Primer vencimiento" htmlFor="ge-fecha" hint="Los siguientes, cada mes">
+          <Field
+            label="Primer vencimiento"
+            htmlFor="ge-fecha"
+            hint={plan && `Los siguientes, ${etiqueta(plan.frecuencia ?? 'MENSUAL').toLowerCase()}`}
+          >
             <Input
               id="ge-fecha"
               type="date"

@@ -73,7 +73,7 @@ function Pagos() {
     <>
       <PageHeader
         title="Pagos"
-        description="Cronograma de cada estudiante por programa o por curso. El precio y las cuotas se definen en Programas o en la ficha del curso."
+        description="Cronograma de cada estudiante por programa o por curso. Se genera solo al matricularlo, con el plan que se define en Programas o en la ficha del curso."
         actions={
           <Button onClick={() => setGenerar(true)}>
             <PlusIcon /> Generar cronograma
@@ -135,7 +135,7 @@ function Pagos() {
               description={
                 todos.length
                   ? undefined
-                  : 'Define el plan de pagos en Programas o en la ficha del curso y genera el cronograma de tus estudiantes.'
+                  : 'Define el plan de pagos en Programas o en la ficha del curso: al matricular a un estudiante su cronograma se genera solo.'
               }
             />
           ) : (

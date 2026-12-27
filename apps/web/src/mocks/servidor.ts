@@ -17,6 +17,7 @@ import {
   type Intento,
   type Matricula,
   type Modulo,
+  type PlanPagoFormInput,
   type RegistroAsistencia,
   type RespuestaPorCalificar,
   type Rol,
@@ -30,6 +31,8 @@ import {
   esRucValido,
   exigeOperacion,
   mismoConcepto,
+  hoyEnLima,
+  planAlMatricular,
   planificarCuotas,
   puedePasarLista,
   validarPuntajes,
@@ -789,7 +792,10 @@ ruta('POST', '/cursos/:id/matriculas', ['ADMIN'], ({ params, body }) => {
           resultado: 'PENDIENTE',
           fechaFinalizacion: null,
         })
-      return { idEstudiante, estudiante, ok: true, mensaje: 'Matriculado' }
+      const mensaje = generarAlMatricular(idEstudiante, idCurso)
+        ? 'Matriculado, con cronograma de pagos'
+        : 'Matriculado'
+      return { idEstudiante, estudiante, ok: true, mensaje }
     } catch (e) {
       return {
         idEstudiante,
@@ -877,6 +883,7 @@ ruta('POST', '/matriculas', ['ESTUDIANTE'], (ctx) => {
     throw new ErrorMock(409, 'DUPLICADO', 'Ya llevaste este curso')
   validarPrerrequisitos(est.idEstudiante, idCurso)
   validarCupo(idCurso)
+  generarAlMatricular(est.idEstudiante, idCurso)
   if (previa) {
     previa.estado = 'ACTIVA'
     return aMatricula(previa)
@@ -1794,12 +1801,48 @@ function cuotaVigente(idCuota: number) {
   const activo = db.pagos.find((p) => p.idCuota === idCuota && p.estado !== 'RECHAZADO')
   return { cuota, cronograma, activo }
 }
-ruta('GET', '/admin/planes-pago', ['ADMIN'], () =>
+function crearCronograma(
+  concepto: ConceptoPago,
+  plan: PlanPagoFormInput,
+  idEstudiante: number,
+  primerVencimiento: string,
+) {
+  const idCronograma = nuevoId()
+  db.cronogramas.push({
+    idCronograma,
+    ...columnasConcepto(concepto),
+    idEstudiante,
+    estado: 'VIGENTE',
+    cursosDeshabilitados: false,
+    fechaCreacion: ahoraIso(),
+  })
+  for (const c of planificarCuotas(plan, primerVencimiento))
+    db.cuotas.push({ idCuota: nuevoId(), idCronograma, ...c })
+}
+const planesPago = () =>
   db.planesPago.map(({ idPrograma, idCurso, ...plan }) => ({
     ...conceptoDe({ idPrograma, idCurso }),
     ...plan,
-  })),
-)
+  }))
+const cobroAlMatricular = (idEstudiante: number, idCurso: number) =>
+  planAlMatricular(
+    { idCurso, idPrograma: cursoPorId(idCurso).idPrograma ?? null },
+    planesPago(),
+    db.cronogramas
+      .filter((c) => c.idEstudiante === idEstudiante && c.estado === 'VIGENTE')
+      .map(conceptoDe),
+  )
+/** El cronograma se genera solo al matricular, con el primer pago hoy. Devuelve si creó uno. */
+function generarAlMatricular(idEstudiante: number, idCurso: number) {
+  const plan = cobroAlMatricular(idEstudiante, idCurso)
+  if (plan) crearCronograma(plan, plan, idEstudiante, hoyEnLima())
+  return !!plan
+}
+ruta('GET', '/cursos/:id/cobro', ['ESTUDIANTE'], (ctx) => {
+  const plan = cobroAlMatricular(estudianteDe(yo(ctx).idUsuario)!.idEstudiante, num(ctx.params.id))
+  return { plan: plan ? { ...plan, nombre: nombreConcepto(plan) } : null }
+})
+ruta('GET', '/admin/planes-pago', ['ADMIN'], planesPago)
 for (const [base, tipo] of [
   ['programas', 'PROGRAMA'],
   ['cursos', 'CURSO'],
@@ -1817,6 +1860,7 @@ for (const [base, tipo] of [
       montoMatricula: body.montoMatricula,
       precio: body.precio,
       numeroCuotas: body.numeroCuotas,
+      frecuencia: body.frecuencia,
     }
     db.planesPago = [
       ...db.planesPago.filter((p) => !mismoConcepto(conceptoDe(p), concepto)),
@@ -1847,17 +1891,7 @@ for (const [base, tipo] of [
             ? 'Ya paga el programa que incluye este curso'
             : null
       if (falla) return { idEstudiante, estudiante, ok: false, mensaje: falla }
-      const idCronograma = nuevoId()
-      db.cronogramas.push({
-        idCronograma,
-        ...columnasConcepto(concepto),
-        idEstudiante,
-        estado: 'VIGENTE',
-        cursosDeshabilitados: false,
-        fechaCreacion: ahoraIso(),
-      })
-      for (const c of planificarCuotas(plan, body.primerVencimiento))
-        db.cuotas.push({ idCuota: nuevoId(), idCronograma, ...c })
+      crearCronograma(concepto, plan, idEstudiante, body.primerVencimiento)
       return { idEstudiante, estudiante, ok: true, mensaje: 'Cronograma generado' }
     })
   })
